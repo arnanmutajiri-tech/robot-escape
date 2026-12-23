@@ -69,6 +69,18 @@ On a computer the song plays at 60% while the microphone is on. When somebody sp
 - Only this site can ask, up to 12 times a minute per visitor. Out of searches or without a key, Max says so and plays from his own list.
 - Spotify has no free, open way to start a chosen song from a website, so phones get a link that opens the app at the song.
 
+## Questions he has no answer for
+
+Orders, jokes, games, verses, family lines and sums (`src/maths.js`) are answered on the page. Everything else goes to `site/api/ask.mjs`,
+a small Vercel function that asks an open language model (Gemma 4) on Cloudflare Workers AI. `src/think.js` decides what goes there.
+
+- **Settings in Vercel:** `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN`. Without them Max works as before.
+- **Cost:** none on Cloudflare's Workers Free plan: 10,000 "neurons" a day, roughly 900 short answers or 200 essays. Then it refuses until 00:00 UTC (02:00 in Kigali), and Max offers a web search. Moving that Cloudflare account to the paid plan would change this.
+- **Limits:** only this site may ask, 8 questions a minute and 80 a day for one visitor (counted per server, so approximate), 1,000 words at most.
+- **Safety:** suitable for children, never claims to be human, knows nothing private. Questions about the genocide against the Tutsi never go to the model.
+- **Trying it by hand:** on a preview deployment, open `/api/ask?lang=en&q=why do cats purr`.
+- Its answers use the device's voice, because they cannot be recorded beforehand. Kinyarwanda answers are shown as text.
+
 ## How it works
 
 - **The head** is one mesh that knows where every point of the face sits in four pictures (front, left, right, bowed). The shader rotates the points around the neck and blends the pictures, so the head turns smoothly in any direction.
@@ -97,6 +109,8 @@ Built with Three.js and Lenis. No trackers, no cookies, strict security headers 
 | `src/talk.js` | listening, answering, camera, flashlight, timer |
 | `src/voice.js` | playing its voice |
 | `site/voice/` | the recordings |
+| `site/api/ask.mjs`, `src/think.js` | the language model for everything else |
+| `src/maths.js` | sums, equations, units and shapes, worked out exactly |
 | `site/api/song.mjs` | the YouTube search, on the server |
 | `src/everyday.js` | everyday questions and answers in five languages, and the words that mean a sentence is not finished |
 | `src/music.js` | the song list and the player |

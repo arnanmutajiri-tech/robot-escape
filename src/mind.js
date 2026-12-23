@@ -167,7 +167,7 @@ function play(t) {
 const by = (o, k) => ({ soft: true, say: pick(k + topic, o[topic] ?? o.other) });
 const GO = { do: 'go' };
 const TALK = [
-  [/\b(kill myself|kms|unalive|suicid\w*|want to die|hurt myself|end my life|self harm)\b/, () => ({ do: 'care', say: 'I am really glad you told me. Please do not stay alone with this. Talk to someone you trust now, or call your local emergency number.' })],
+  [/\b(kill myself|kms|unalive|suicid\w*|want to die|hurt myself|end my life|self harm|better off without me|(?:no ?(?:body|one)) (?:would|will) miss me|(?:don'?t|do not) want to (?:live|be alive|be here) ?(?:any ?more)?|no reason to live|want to disappear forever)\b/, () => ({ do: 'care', say: 'I am really glad you told me. Please do not stay alone with this. Talk to someone you trust now, or call your local emergency number.' })],
   [/^((ha|he|hi|ah|eh)[ -]?){2,}h?$|\b(ha){2,}\w*|\b(he){2,}\b|\b(lol|lmao|rofl)\b|^\W?laugh(s|ter|ing)?\W?$|^(that('?s| is| was) |you('?re| are) |it('?s| is| was) )?(so |very |really |too )*(funny|hilarious)( one| man| bro)?$|^(that('?s| is| was) )?(a )?(good|nice|great|funny) (one|joke)$|(made|makes|making) me laugh|i'?m laughing/, () => by(T.LAUGH, 'laugh')],
   [/^(yes|yeah|yep|yup|ya|sure|of course|please|yes please|go ahead|go on|do it|why not|okay|ok|absolutely|definitely|correct|exactly)( (yes|sure|please|do it|go ahead|then))*$/, (t) => offer ? GO : /^(ok|okay)/.test(t) ? { soft: true, say: pick('ok', T.OKAY) } : { soft: true, g: 'nod', say: pick('yes', T.YES) }],
   [/^(no|nope|nah|not really|no thanks?( you)?|no no|not now|nothing|never ?mind|leave it|forget it)$/, () => { offer = null; return { soft: true, say: pick('no', T.NO) }; }],

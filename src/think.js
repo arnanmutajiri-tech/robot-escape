@@ -1,6 +1,6 @@
 // Which questions go to the language model behind site/api/ask.mjs, and the talk with it so far.
 // Orders, jokes, maths, Bible verses and everything else Max knows by heart are answered on the page, at once and with his own voice.
-const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|种族灭绝|大屠杀|图西|胡图/i;
+const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|\b1994\b|rwanda\w*.{0,40}(?:massacre|killing|civil war)|种族灭绝|大屠杀|图西|胡图/i;
 // "Write a short message to my teacher": these always go there, even if a word in them is also one of Max's orders.
 const WRITE = {
   en: /^(?:(?:please|now|okay|ok|so|and|max|can you|could you|will you|would you|i want you to|i need you to|help me(?: to)?|try to) )*(?:(?:write|draft|compose|rewrite|proofread|summari[sz]e|translate|paraphrase|correct|fix)\b(?! (?:it|that|this) down)(?= .)|(?:make|create|generate|give me|prepare|do|i need|i want) (?:me |up )?(?:an?|some|the|my) (?:\w+ ){0,4}(?:essay|message|letter|e-?mail|paragraph|speech|poem|caption|summary|article|introduction|conclusion|bio|biography|apology|invitation|cover letter|report|plan|schedule|timetable|recipe|dialogue|script|code|program|function|text (?:to|for))\b)/,

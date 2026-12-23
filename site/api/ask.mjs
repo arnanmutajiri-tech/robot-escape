@@ -4,7 +4,7 @@
 const MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/openai/gpt-oss-20b']; // the second only if the first one is gone
 const LANGS = { en: 'English', fr: 'French', it: 'Italian', rw: 'Kinyarwanda', zh: 'Simplified Chinese' };
 // The genocide against the Tutsi is only answered with the page's own checked words and links, never by a model.
-const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|种族灭绝|大屠杀|图西|胡图/i;
+const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|\b1994\b|rwanda\w*.{0,40}(?:massacre|killing|civil war)|种族灭绝|大屠杀|图西|胡图/i;
 const send = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const seen = new Map(); let rest = 0;
 const ours = (req, url) => {
