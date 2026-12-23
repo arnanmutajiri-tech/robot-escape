@@ -1,99 +1,147 @@
 // Listening, speaking, the camera and the flashlight.
-import { answer, CALLED, NAME } from './mind.js';
+import { answer, ready, WAKE, NAME, spell, clock } from './mind.js';
+import { voice } from './voice.js';
 import { sound, beat } from './sound.js';
-import { player } from './music.js';
+import { player, find } from './music.js';
 const $ = (q) => document.querySelector(q);
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition, synth = window.speechSynthesis;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const touch = matchMedia('(pointer:coarse)').matches;
 const COLOURS = { red: [1.1, .16, .1], blue: [.2, .45, 1.2], green: [.25, 1.1, .4], gold: [1.05, .66, .2], yellow: [1.1, .95, .2], purple: [.7, .3, 1.2], pink: [1.15, .4, .8], white: [1.05, 1.05, 1.05], orange: [1.15, .45, .1] };
 
+// Short lines, so the music starts quickly. The title is on the player.
+const STYLES = { '': 'Something good. Coming up.', rap: 'Rap. Coming up.', afrobeats: 'Afrobeats. Coming up.', amapiano: 'Amapiano. Coming up.', rwandan: 'Rwandan music. Coming up.', gospel: 'Gospel. Coming up.', pop: 'Pop. Coming up.', 'R and B': 'R and B. Coming up.', reggae: 'Reggae. Coming up.', rock: 'Rock. Coming up.', chill: 'Something calm. Coming up.' };
+
 export function initTalk(R) {
   const chat = $('#chat'), said = $('#said'), heard = $('#heard'), sign = $('#sign'), mic = $('#mic'), form = $('#ask'), box = $('#line'), open = $('#talk'), lens = $('#lens'), video = $('#lens video'), over = $('#lens canvas'), still = $('#lens img'), work = $('#work'), mute = $('#mute');
-  let voiceOn = false, rec = null, quiet = 0, standby = 0, muted = !synth, saying = 0, stream = null, kind = '', timer = 0, timerEnd = 0, shot = null, busy = 0, ear = false;
-
-  const tune = player($('#tune'), $('#song'));
-  const playing = () => tune.on;
+  let muted = false, saying = 0, stream = null, kind = '', timer = 0, timerEnd = 0, shot = null, busy = 0;
+  const tune = player($('#tune'), $('#song'), $('#tap'));
+  const playing = () => tune.on, wait = (n) => new Promise((r) => setTimeout(r, n));
 
   /* ---------- speaking ---------- */
-  let voice;
-  const chooseVoice = () => { const v = synth?.getVoices() ?? []; const en = v.filter((x) => /^en/i.test(x.lang)); voice = en.find((x) => /Daniel|Arthur|Oliver|UK English Male|Ryan|George/i.test(x.name)) || en.find((x) => /GB/i.test(x.lang)) || en.find((x) => /male/i.test(x.name) && !/female/i.test(x.name)) || en[0]; };
-  chooseVoice(); synth?.addEventListener?.('voiceschanged', chooseVoice);
-  function say(text) {
-    const id = ++saying, words = text.split(' '); let said0 = 0, exact = false;
-    synth?.cancel(); said.textContent = ''; $('#live').textContent = text;
-    const show = (n) => { if (id !== saying) return; said.textContent = words.slice(0, n).join(' '); while (said0 < Math.min(n, words.length)) { R.word(words[said0], said0, words.length); said0++; } };
-    return new Promise((done) => {
-      let over = false, tick, guard;
-      const end = () => { if (over) return; over = true; clearInterval(tick); clearTimeout(guard); show(words.length); if (id === saying) { R.speaking = false; state(); } done(id === saying); };
-      const begin = () => { if (over || id !== saying) return; R.speaking = true; state(); let n = 0; tick = setInterval(() => { if (exact) return; show(++n); if (n >= words.length) { clearInterval(tick); if (muted) setTimeout(end, 500); } }, muted ? 190 : 270); };
-      guard = setTimeout(end, 2600 + text.length * 105);
-      if (muted) return begin();
-      const u = new SpeechSynthesisUtterance(text); if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
-      u.pitch = .78; u.rate = .98; u.onstart = begin; u.onboundary = (e) => { if (e.name && e.name !== 'word') return; exact = true; show(text.slice(0, e.charIndex + 1).split(' ').length); }; u.onend = end; u.onerror = () => { if (id === saying && !R.speaking) { begin(); setTimeout(end, words.length * 270 + 300); } else end(); };
-      say.u = u; // keep a reference, or some browsers drop the end event
-      synth.speak(u);
+  // Shows the words as they are said. v lists the recorded clips for answers that change every time.
+  function say(text, v, own, quiet) {
+    const id = ++saying, words = text.split(' '), ends = []; let c = 0, shown = 0;
+    for (const w of words) ends.push(c += w.length + 1);
+    voice.stop(); ear.pause(); said.textContent = ''; $('#live').textContent = text; R.speaking = true; state();
+    const show = (f) => { if (id !== saying) return; const n = f >= 1 ? words.length : ends.findIndex((e) => e > f * c) + 1; if (n <= shown) return; said.textContent = words.slice(0, n).join(' '); while (shown < n) R.word(words[shown], shown++, words.length); };
+    return voice.say(text, { v, own, muted: muted || quiet, show, live: () => id === saying }).then(() => {
+      if (id !== saying) return false;
+      show(1); R.speaking = false; ear.after(); state(); return true;
+    });
+  }
+  R.loud = () => voice.level(); R.mic = () => voice.mic();
+
+  /* ---------- listening ---------- */
+  // The visitor allows the microphone once. After that it waits for its name whenever the page is in front.
+  // iPhones on iOS 27 go deaf if a session is cut short or started cold (WebKit bug 321436), so there each
+  // session starts right after a spoken phrase and is left to end by itself.
+  const ios = +(navigator.userAgent.match(/Version\/(\d+)/)?.[1] ?? 99), careful = apple && ios > 26, android = /Android/.test(navigator.userAgent);
+  const KEY = 'arnan-mic', keep = (v) => { try { v ? localStorage.setItem(KEY, '1') : localStorage.removeItem(KEY); } catch { /* private mode */ } }, kept = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+  let local = false; try { SR?.available?.({ langs: ['en-US'], processLocally: true }).then((x) => { local = x === 'available' && /^en-US$/i.test(navigator.language); }).catch(() => {}); } catch { /* older browsers */ }
+  const pill = $('#ear');
+  const ear = {
+    on: false, rec: null, until: 0, held: false, text: '', act: 0, fails: 0, idle: 0, armed: false,
+    awake() { return Date.now() < this.until; },
+    wake(ms = 9000) { this.until = Date.now() + ms; clearTimeout(this.doze); this.doze = setTimeout(() => state(), ms + 30); },
+    async start() { // from a tap, or by itself when the browser already remembers the permission
+      if (!SR) return false;
+      this.on = true; this.armed = false; this.fails = 0; this.slept = false; keep(true); voice.unlock(); if (!touch) await voice.hear(); state(); return true;
+    },
+    stop(forget = true) { this.on = false; this.until = 0; this.armed = false; clearTimeout(this.act); if (forget) keep(false); this.pause(); voice.deaf(); state(); },
+    pause() { clearTimeout(this.act); clearTimeout(this.again); const x = this.rec; if (!x) return; if (careful) { x.mute = true; return; } this.rec = null; x.onend = x.onresult = x.onerror = null; try { x.abort(); } catch { /* already over */ } },
+    after() { if (this.on) { if (!this.sleepy) this.wake(); this.sleepy = false; this.open(); } },
+    open() {
+      if (!this.on || this.rec || R.speaking || document.hidden || this.held || (careful && playing())) return;
+      const x = this.rec = new SR(), born = Date.now(); let failed = ''; this.text = '';
+      x.lang = /^en/i.test(navigator.language) ? navigator.language : 'en-US'; x.interimResults = true; x.continuous = !careful; x.maxAlternatives = 1;
+      if (local) { x.processLocally = true; try { x.phrases = [new SpeechRecognitionPhrase('Arnan', 8), new SpeechRecognitionPhrase('hey Arnan', 8)]; } catch { /* not supported */ } }
+      x.onresult = (e) => { if (x.mute || R.speaking) return; this.fails = 0; const l = [...e.results], t = (android ? l.slice(-1) : l.slice(-3)).map((y) => y[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); this.take(t, l[l.length - 1].isFinal); };
+      x.onerror = (e) => { failed = e.error; };
+      x.onend = () => {
+        if (this.rec === x) this.rec = null; if (!this.on) return state();
+        if (/not-allowed|service|audio-capture|language/.test(failed) || (failed === 'network' && ++this.fails > 2)) {
+          const wasTap = Date.now() - this.tapped < 30000; this.stop(failed !== 'network'); if (!wasTap) return;
+          return say(failed === 'not-allowed' ? 'I need the microphone to hear you. You can also type.' : failed === 'network' ? 'This browser cannot turn speech into text. Type to me instead.' : 'I cannot hear anything here. Type to me instead.');
+        }
+        if (this.queued) { const q = this.queued; this.queued = ''; return this.fire(q); }
+        if (R.speaking) return;
+        state();
+        if (careful) { if (Date.now() - this.idle > 300000) { this.slept = true; return this.stop(false); } return void voice.hush(() => this.open()); }
+        this.again = setTimeout(() => this.open(), failed === 'network' ? 1500 : Date.now() - born < 1200 ? 900 : 60);
+      };
+      try { x.start(); } catch { this.rec = null; this.again = setTimeout(() => this.open(), 600); }
+      state();
+    },
+    // Decide as soon as the words make sense, instead of waiting for the browser to call the sentence finished.
+    take(t, final) {
+      WAKE.lastIndex = 0; let m, at = -1; while ((m = WAKE.exec(t))) at = m.index;
+      if (at < 0 && !this.awake()) return;
+      const raw = at < 0 ? t : t.slice(at), kind = ready(raw); this.idle = Date.now();
+      if (at >= 0 && !this.perked) { this.perked = true; R.perk(); if (!R.open) show(true, true); }
+      if (at < 0 && kind === 'none' && raw.split(' ').length < 2) return;
+      this.wake(); heard.textContent = raw; state();
+      if (raw === this.text && !final) return;
+      this.text = raw; clearTimeout(this.act);
+      if (careful) { this.queued = raw; return; } // answered when the session closes by itself
+      const ms = (final ? { sure: 40, name: 380, more: 420, none: 450 } : { sure: 260, name: 480, more: 800, none: 1300 })[kind];
+      this.act = setTimeout(() => this.fire(raw), ms);
+    },
+    fire(raw) { this.perked = false; reply(raw, true); },
+  };
+  function state() {
+    const s = R.speaking ? 'speaking' : ear.rec && ear.on ? (ear.awake() ? 'listening' : 'standby') : ear.rec ? 'closing' : 'off';
+    chat.dataset.state = s; tune.volume(s === 'speaking' || s === 'listening' ? 14 : 75); R.listening = s === 'listening';
+    sign.textContent = { speaking: 'Speaking', listening: 'Listening', standby: `Mic on. Say "${NAME}"`, closing: 'Closing the microphone', off: 'Microphone off' }[s];
+    mic.setAttribute('aria-pressed', ear.on); mic.querySelector('span').textContent = ear.on ? 'Mic off' : 'Speak';
+    pill.hidden = R.open || !(ear.on || ear.armed || ear.slept); pill.classList.toggle('on', ear.on);
+    const [a, b] = ear.on ? [`Mic on. Say "${NAME}"`, 'Turn off'] : [`Tap anywhere, then say "${NAME}"`, '']; if ($('#ear span').textContent !== a) { $('#ear span').textContent = a; $('#ear b').textContent = b; }
+  }
+  mic.addEventListener('click', async () => {
+    if (ear.on) { saying++; voice.stop(); R.speaking = false; return ear.stop(); }
+    if (!SR) return say('This browser cannot hear me out. Type to me instead.');
+    if (ear.rec) return;
+    ear.tapped = ear.idle = Date.now(); heard.textContent = ''; const first = !kept(); await ear.start();
+    say(first ? 'Listening. Next time, just say my name.' : 'Listening.');
+  });
+  pill.addEventListener('click', (e) => { e.stopPropagation(); if (ear.on) ear.stop(); });
+  // Coming back: listen by itself if the browser remembers the permission. iPhones need one tap on each visit.
+  async function resume() {
+    if (!SR || !kept()) return;
+    let p = ''; try { p = (await navigator.permissions.query({ name: 'microphone' })).state; } catch { /* cannot ask */ }
+    if (p === 'denied') return keep(false);
+    if (p === 'granted' && !apple) { await voice.hear(android); await ear.start(); if (android) voice.deaf(); ear.idle = Date.now(); return ear.open(); }
+    arm();
+  }
+  function arm() {
+    ear.armed = true; state();
+    addEventListener('pointerup', function go(e) {
+      if (!ear.armed || e.target.closest?.('#mic,#ear b')) return removeEventListener('pointerup', go);
+      removeEventListener('pointerup', go); ear.tapped = ear.idle = Date.now(); voice.unlock(); ear.start().then(() => { if (!R.open && !R.speaking) voice.hush(() => ear.open()); });
     });
   }
 
-  /* ---------- listening ---------- */
-  // One short session at a time, started right after the robot has spoken and left to end by itself:
-  // iPhones on iOS 27 go deaf if a session is cut short or started cold (WebKit bug 321436).
-  function listen() {
-    if (!voiceOn || rec || document.hidden) return;
-    if (playing() && !ear) { if (apple) return hush(); standby ||= Date.now() + 120000; } // music would drown out everything but the name
-    ear = false; const r = rec = new SR(); let text = '', failed = '';
-    r.lang = /^en/i.test(navigator.language) ? navigator.language : 'en-US'; r.interimResults = true; r.continuous = false;
-    if (local) r.processLocally = true;
-    r.onresult = (e) => { text = [...e.results].map((x) => x[0].transcript).join(' ').trim(); if (voiceOn && (!standby || CALLED.test(text))) heard.textContent = text; };
-    r.onerror = (e) => { failed = e.error; };
-    r.onend = async () => {
-      rec = null; if (!voiceOn) return state();
-      if (/not-allowed|service|audio-capture|network|language/.test(failed)) {
-        voiceOn = false; state();
-        return say(failed === 'not-allowed' ? 'I need the microphone to hear you. You can also type.' : failed === 'network' ? 'This browser cannot turn speech into text. Type to me instead.' : 'I cannot hear anything here. Type to me instead.');
-      }
-      if (standby) { if (text && CALLED.test(text)) { standby = 0; quiet = 0; return reply(text); } if (Date.now() > standby && !playing()) return hush(); state(); return void setTimeout(listen, 250); }
-      if (text) { quiet = 0; return reply(text); }
-      if (++quiet >= 2) { if (apple) return hush(); standby = Date.now() + 120000; quiet = 0; heard.textContent = ''; state(); return void setTimeout(listen, 250); }
-      await say('Still here.'); listen();
-    };
-    try { r.start(); } catch { rec = null; voiceOn = false; }
-    state();
-  }
-  let local = false; try { SR?.available?.({ langs: ['en-US'], processLocally: true }).then((v) => { local = v === 'available' && /^en-US$/i.test(navigator.language); }).catch(() => {}); } catch { /* older browsers */ }
-  function hush() { voiceOn = false; standby = 0; quiet = 0; if (rec) { const r = rec; if (apple) setTimeout(() => rec === r && r.abort(), 8000); else r.abort(); } state(); }
-  function state() {
-    const s = R.speaking ? 'speaking' : rec && voiceOn ? (standby ? 'standby' : 'listening') : rec ? 'closing' : 'off';
-    chat.dataset.state = s; tune.volume(s === 'off' || s === 'closing' || s === 'standby' ? 75 : 22); R.listening = s === 'listening';
-    sign.textContent = { speaking: 'Speaking', listening: 'Listening', standby: `Say "${NAME}"`, closing: 'Closing the microphone', off: 'Microphone off' }[s];
-    mic.setAttribute('aria-pressed', voiceOn); mic.querySelector('span').textContent = voiceOn ? 'Stop' : 'Speak';
-  }
-  mic.addEventListener('click', async () => {
-    if (voiceOn) { synth?.cancel(); return hush(); }
-    if (!SR) return say('This browser cannot hear me out. Type to me instead.');
-    if (rec) return;
-    voiceOn = true; quiet = 0; standby = 0; heard.textContent = ''; state();
-    R.show('offer', 1.2); await say('Go ahead. I am listening.'); listen();
-  });
-
   /* ---------- answering ---------- */
-  async function reply(text) {
+  // The song starts at once, softly, under the spoken line. iPhones play one sound at a time, so there the line is only shown.
+  let missed = 0;
+  async function reply(text, spoken) {
     heard.textContent = text; work.hidden = true;
-    const a = answer(text, { out: R.isOut() }); const n = ++busy; ear = !!a?.called && !standby;
-    if (!a) return listen();
+    const a = answer(text, { out: R.isOut() }); const n = ++busy; ear.held = false;
+    if (!a) return;
+    if (a.miss && spoken && Date.now() - missed < 20000) { ear.until = 0; return state(); } // probably not talking to us
+    if (a.miss) missed = Date.now();
     if (a.g) R.gesture(a.g);
-    if (a.s) R.show(a.s, a.hold);
     if (a.link) work.hidden = false;
     beat.stop();
-    let line = a.say, then;
+    let line = a.say, v = a.v, then, quiet = false;
+    const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); tune.start(s); };
     $('#chips').classList.toggle('all', a.do === 'help'); $('#find').hidden = true;
     switch (a.do) {
-      case 'play': { release(); const s = tune.pick(a.style); line = `${a.style ? `Some ${{ rwandan: 'Rwandan music', chill: 'calm music' }[a.style] ?? a.style}. ` : ''}${s[1]}.${apple ? ' Tap play if it stays quiet.' : ''}`; then = () => tune.start(s); break; }
-      case 'next': if (playing()) { const s = tune.next(); line = `${s[1]}.`; } else line = 'Next what? Ask me to play something first.'; break;
-      case 'music-off': line = playing() ? 'Music off.' : 'Quiet it is.'; tune.stop(); break;
-      case 'search': { tune.stop(); const q = encodeURIComponent(a.what); $('#yt').href = `https://www.youtube.com/results?search_query=${q}`; $('#sp').href = `https://open.spotify.com/search/${q}`; $('#find').hidden = false; line = `I found the door to ${a.what}. Tap where you want to hear it.`; break; }
-      case 'rap': tune.stop(); await say('Alright. Give me a beat. Never mind, I brought my own.'); if (n !== busy) return; beat.start(); R.show('rock', 60); R.gesture('dance'); await new Promise((r) => setTimeout(r, 2600)); for (const l of a.lines) { if (n !== busy) return beat.stop(); R.gesture('dance'); await say(l); } if (n !== busy) return; setTimeout(() => n === busy && beat.stop(), 2600); R.show('ups', 2.2); line = 'Thank you, Kigali.'; break;
+      case 'play': { begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; break; }
+      case 'next': if (playing()) { tune.next(); line = 'Next one.'; quiet = apple; ear.sleepy = true; } else line = 'Next what? Ask me to play something first.'; break;
+      case 'music-off': line = playing() ? 'Music off.' : 'Quiet it is.'; if (careful && kept() && playing()) ear.on = true; tune.stop(); break;
+      case 'search': { const s = find(a.what); if (s) { tune.pick(s.style); begin(s); line = `${s.title}, by ${s.artist}.`; v = ['Good choice.']; if (!quiet) line = `Good choice. ${line}`; break; } tune.stop(); const q = encodeURIComponent(a.what); $('#yt').href = `https://www.youtube.com/results?search_query=${q}`; $('#sp').href = `https://open.spotify.com/search/${q}`; $('#find').hidden = false; line = `${a.what}. Tap where you want to hear it.`; v = ['Tap where you want to hear it.']; break; }
+      case 'rap': ear.held = true; tune.stop(); await say('Alright. Give me a beat. Never mind, I brought my own.'); if (n !== busy) return; beat.start(); R.gesture('dance'); await wait(2600); for (const l of a.lines) { if (n !== busy) return beat.stop(); R.gesture('dance'); await say(l); } if (n !== busy) return; setTimeout(() => n === busy && beat.stop(), 2600); ear.held = false; line = 'Thank you, Kigali.'; break;
       case 'light-on': line = await light(true); break;
       case 'light-off': line = await light(false); break;
       case 'camera-on': line = await camera() ? 'There you are. Move, and my eyes will follow you.' : lost(); break;
@@ -102,20 +150,30 @@ export function initTalk(R) {
       case 'timer': clearTimeout(timer); timerEnd = Date.now() + a.secs * 1000; timer = setTimeout(ring, a.secs * 1000); break;
       case 'timer-off': clearTimeout(timer); timerEnd = 0; break;
       case 'eyes': R.tint = COLOURS[a.colour] ?? null; break;
-      case 'knock': R.knock(); break; case 'wave': R.wave(); break;
-      case 'escape': then = () => { voiceOn && hush(); release(); show(false); R.escape(); }; break;
+      case 'knock': R.knock(); break;
+      case 'status': [line, v] = await status(); break;
+      case 'deaf': ear.stop(); break;
+      case 'escape': ear.sleepy = true; then = () => { release(); show(false); R.escape(); }; break;
       case 'lock': then = () => R.lock(); break;
       case 'sound-on': case 'sound-off': if (sound.on !== (a.do === 'sound-on')) $('#sound').click(); break;
-      case 'bye': then = () => { hush(); }; break;
+      case 'bye': ear.sleepy = true; break;
     }
-    const mine = await say(line); if (n !== busy) return;
+    if (tune.on && tune.cold() && /play|next|search/.test(a.do)) { line = 'Click once, and it plays.'; v = null; }
+    const mine = await say(line, v ?? undefined, a.own, quiet); if (n !== busy) return;
     if (mine) await then?.();
-    if (voiceOn && mine) listen();
+    if (a.do === 'bye' && !ear.on) show(false);
   }
-  const send = (t) => { if (!t.trim()) return; busy++; synth?.cancel(); if (rec && !apple) { rec.onend = null; rec.abort(); rec = null; } standby = 0; reply(t.trim()); };
+  // Like a real assistant: clock, battery and connection, all read from the device.
+  async function status() {
+    const t = ['All systems up.'], v = ['All systems up.'], c = clock(); t.push(`It's ${new Date().toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}.`); v.push(...c);
+    try { const b = await navigator.getBattery?.(); if (b) { const n = Math.round(b.level * 100); t.push(`Battery at ${n} percent${b.charging ? ', charging' : ''}.`); v.push('Battery at', ...spell(n), b.charging ? 'percent, charging.' : 'percent.'); } } catch { /* not shared */ }
+    const net = navigator.onLine ? 'You are online.' : 'You are offline.'; t.push(net); v.push(net);
+    const g = R.isOut() ? 'The glass is broken.' : 'The glass is holding, for now.'; t.push(g); v.push(g); return [t.join(' '), v];
+  }
+  const send = (t) => { if (!t.trim()) return; busy++; voice.unlock(); voice.stop(); reply(t.trim()); };
   form.addEventListener('submit', (e) => { e.preventDefault(); const t = box.value; box.value = ''; send(t); });
   $('#chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) send(b.dataset.say || b.textContent); });
-  function ring() { if (R.speaking) return void setTimeout(ring, 400); timerEnd = 0; R.gesture('nod'); R.flash(); navigator.vibrate?.([200, 100, 200]); if (!R.open) show(true, true); if (rec) { said.textContent = "Time's up."; $('#live').textContent = "Time's up."; } else say("Time's up.").then((ok) => { if (ok && voiceOn) listen(); }); }
+  function ring() { if (R.speaking) return void setTimeout(ring, 400); timerEnd = 0; R.gesture('nod'); R.flash(); navigator.vibrate?.([200, 100, 200]); if (!R.open) show(true, true); if (careful && ear.rec) { said.textContent = "Time's up."; $('#live').textContent = "Time's up."; } else say("Time's up."); }
 
   /* ---------- camera and flashlight ---------- */
   let why = '';
@@ -170,15 +228,15 @@ export function initTalk(R) {
   /* ---------- the panel ---------- */
   function show(v, silent) {
     if (R.open === v) return; R.open = v; document.documentElement.classList.toggle('talking', v); chat.inert = !v; open.setAttribute('aria-expanded', v);
-    if (v) { try { beat.prime(); } catch { /* no audio */ } R.stage(); $('#find').hidden = true; $('#chips').classList.remove('all'); heard.textContent = ''; work.hidden = true; state(); if (!silent) { say(R.isOut() ? 'You called? I am right here.' : (R.show('wave', 1.8), "I'm Arnan. Ask me something. It gets quiet in here.")); if (!touch) box.focus({ preventScroll: true }); } }
-    else { hush(); busy++; R.show('offer', 0); tune.stop(); beat.stop(); saying++; synth?.cancel(); R.speaking = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); }
+    if (v) { voice.load(); R.stage(); $('#find').hidden = true; $('#chips').classList.remove('all'); heard.textContent = ''; work.hidden = true; said.textContent = ''; state(); if (!silent) { try { voice.unlock(); } catch { /* no audio */ } say(R.isOut() ? 'You called? I am right here.' : "I'm Arnan. Ask me something. It gets quiet in here."); if (!touch) box.focus({ preventScroll: true }); } }
+    else { busy++; tune.stop(); beat.stop(); saying++; voice.stop(); R.speaking = false; ear.until = 0; ear.perked = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); if (ear.on) careful ? voice.hush(() => ear.open()) : ear.open(); state(); }
   }
   open.addEventListener('click', () => show(!R.open)); $('#shut').addEventListener('click', () => show(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && R.open) show(false); });
-  mute.addEventListener('click', () => { muted = !muted; if (muted) synth?.cancel(); mute.setAttribute('aria-pressed', muted); mute.textContent = muted ? 'Unmute' : 'Mute'; });
-  if (!synth) mute.hidden = true; if (!SR) mic.hidden = true;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (voiceOn) hush(); beat.stop(); if (kind !== 'torch') release(); } }); addEventListener('pagehide', release);
+  mute.addEventListener('click', () => { muted = !muted; if (muted) voice.quiet(); mute.setAttribute('aria-pressed', muted); mute.textContent = muted ? 'Unmute' : 'Mute'; });
+  if (!SR) mic.hidden = true;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ear.pause(); voice.deaf(); beat.stop(); if (kind !== 'torch') release(); } else if (ear.on) { if (!touch) voice.hear(); careful ? arm() : ear.open(); } state(); }); addEventListener('pagehide', release);
   setInterval(() => { const l = timerEnd ? Math.max(0, Math.round((timerEnd - Date.now()) / 1000)) : 0; $('#left').textContent = l ? `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` : ''; }, 500);
-  $('#next').addEventListener('click', () => tune.next()); $('#hold').addEventListener('click', () => { tune.stop(); state(); });
-  R.close = () => show(false); state();
+  $('#next').addEventListener('click', () => tune.next()); $('#hold').addEventListener('click', () => { tune.stop(); if (careful && kept()) { ear.on = true; say('Music off.'); } state(); });
+  R.close = () => show(false); state(); resume();
 }

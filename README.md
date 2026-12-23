@@ -8,23 +8,34 @@ Scroll through four chapters: **Wake**, **Reach**, **Crack**, **Out**. Hold your
 
 ## Talk to it
 
-The robot is called **Arnan**. Open "Talk to Arnan", then speak, type or tap. It answers out loud and talks with its hands.
+The robot is called **Arnan**. Press "Talk to Arnan", then "Speak", and allow the microphone once. After that, open the site and say **"Arnan"** or **"Hey Arnan"**: it answers out loud, then takes the order. "Arnan, open" in one breath works too. You can also type or tap.
+
+A "Mic on" sign shows whenever it can hear, with a button to turn it off.
+
+| Where | Coming back without a tap |
+| --- | --- |
+| Chrome on a computer or Android | yes, if you chose "Allow while visiting the site" |
+| Safari on a Mac or iPhone | one tap anywhere, then say the name |
+| Edge | speech recognition has been unreliable in recent versions; type or tap if it stays quiet |
+| Firefox | no speech recognition, so type or tap |
 
 | Say | What happens |
 | --- | --- |
-| "Arnan" | wakes it when it is waiting for its name |
+| "Arnan", "Hey Arnan" | wakes it |
+| "status report" | time, battery, connection |
+| "that's all", "stop listening" | back to waiting for its name, or microphone off |
 | "open" | it breaks the glass (and "go back inside" to undo it) |
 | "flashlight on / off" | the phone's lamp, or its own eyes on a computer |
 | "look at me", "take a photo with me" | front camera, with the robot in the picture |
-| "play some rap / afrobeats / amapiano / gospel / Rwandan music / reggae / R and B / pop / chill" | a random pick, then "next" and "stop" |
-| "play *song* by *artist*" | search links for YouTube and Spotify |
+| "play some rap / afrobeats / amapiano / gospel / Rwandan music / reggae / R and B / pop / rock / chill" | a random pick, then "next" and "stop" |
+| "play *song* by *artist*", "play *artist*" | plays it if it is one of the 240 songs in `src/songs.js`, otherwise search links |
 | "rap for me" | its own lines over a beat made in the browser |
 | "tell me a fun fact", "a fun fact about you" | facts checked against sources (listed in `src/mind.js`) |
 | "set a timer for 5 minutes", "what time is it", "what is 12 times 8" | small useful things |
-| "thumbs up", "peace sign", "rock on", "point at me", "knock", "wave", "wink", "make your eyes red" | moves |
+| "knock", "wink", "look left", "peace sign", "rock on", "make your eyes red" | moves |
 | "who are you", "who made you", "tell me a joke", "flip a coin" | conversation |
 
-There is no AI service behind it: the answers are rules in `src/mind.js`. Speech recognition is the browser's own, and some browsers send the sound to Apple or Google for it. Camera pictures stay on the device. Music plays in YouTube's official player.
+There is no AI service behind it: the answers are rules in `src/mind.js`. Speech recognition is the browser's own, and some browsers send the sound to Apple or Google for it. Its voice is a set of recordings made once with `tools/voice.py`; iPhones use the phone's own male voice. The only thing the site stores is a note that you turned the microphone on. Camera pictures stay on the device. Music plays in YouTube's official player.
 
 ## How it works
 
@@ -44,7 +55,9 @@ Built with Three.js and Lenis. No trackers, no cookies, strict security headers 
 | `src/main.js` | the story, movement and glass |
 | `src/shaders.js` | the light, eyes, cables and shards |
 | `src/mind.js` | what it understands and what it says |
-| `src/talk.js` | listening, speaking, camera, flashlight, timer |
+| `src/talk.js` | listening, answering, camera, flashlight, timer |
+| `src/voice.js` | playing its voice |
+| `site/voice/` | the recordings |
 | `src/music.js` | the song list and the player |
 | `src/sound.js` | the sounds and the drum machine |
 | `tools/` | the scripts that cut out and line up the pictures |

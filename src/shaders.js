@@ -100,15 +100,15 @@ void main(){
 }`;
 
 export const handVert = `
-attribute vec2 a, d0, d1; uniform float uMix; varying vec2 vA, vB, vO, vW;
+attribute vec2 a, d; uniform float uFist; varying vec2 vO, vC, vW;
 void main(){
-  vec2 p=a+mix(d0,d1,uMix), s=vec2(980.,1389.); vO=a/s; vA=(a+d0)/s; vB=(a+d1)/s;
+  vec2 p=a+d*uFist; vO=a/vec2(980.,1389.); vC=(a+d)/vec2(980.,1389.);
   vec4 w=modelMatrix*vec4((p.x-548.)/1449.,(840.-p.y)/1449.,0.,1.); vW=w.xy;
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;
 export const handFrag = light + `
-uniform sampler2D tO,tC; uniform float uMix,uAlpha,uDim; varying vec2 vA, vB, vO;
-vec4 H(float b){ return mix(texture2D(tO,vec2(vA.x,1.-vA.y),b),texture2D(tC,vec2(vB.x,1.-vB.y),b),smoothstep(.36,.68,uMix)); }
+uniform sampler2D tO,tC; uniform float uFist,uAlpha,uDim; varying vec2 vO, vC;
+vec4 H(float b){ vec2 o=vec2(vO.x,1.-vO.y), c=vec2(vC.x,1.-vC.y); return mix(texture2D(tO,o,b),texture2D(tC,c,b),smoothstep(.4,.72,uFist)); }
 void main(){
   vec4 o=lightUp(H(0.),H(4.2),H(5.),uDim);
   float f=smoothstep(1.,.80,vO.y)*uAlpha;
@@ -203,4 +203,24 @@ void main(){
   c+=vec3(1.,.62,.24)*.10*exp(-dot(p,p)*5.)*(.7+.3*sin(uTime*.8));
   c+=vec3(1.,.88,.64)*uFlash;
   gl_FragColor=vec4(c*uOn,1.);
+}`;
+
+// the ring behind its head: a zigzag line that carries the voice, and ticks that follow yours
+export const ringFrag = `
+precision highp float; varying vec2 vU; uniform vec3 uCol; uniform float uTime,uOn,uHear,uTalk,uMic; 
+float line(float d,float w){ return smoothstep(w+.0022,w,abs(d)); }
+void main(){
+  vec2 p=(vU-.5)*2.; float r=length(p), a=atan(p.y,p.x), t=uTime;
+  float turn=a+t*.05, k=turn*32./6.28318, tri=abs(fract(k)-.5)*4.-1.;
+  float wob=.6+.4*sin(a*5.+t*6.)*sin(a*3.-t*4.3);
+  float zig=line(r-.80-tri*(.010+uTalk*.070*wob),.0026+uTalk*.002);
+  float zig2=line(r-.80-tri*(.022+uTalk*.105*wob),.0012)*(.35+uTalk*.4);
+  float n=(a-t*.08)*160./6.28318, tick=smoothstep(.16,.10,abs(fract(n)-.5));
+  float h=fract(sin(floor(n)*91.7)*437.5), len=.018+.10*uMic*h+.012*uHear*(.5+.5*sin(t*5.+floor(n)*.39));
+  float ticks=tick*step(.90,r)*step(r,.90+len)*(.30+.7*uHear);
+  float sweep=pow(fract((a+t*1.6)/6.28318),6.)*uHear;
+  float arc=line(r-.70,.0012)*(.25+sweep)*step(.18,abs(sin(a*2.+.6-t*.12)));
+  float v=(zig+zig2)*(.35+.65*uTalk+.3*uHear)+ticks+arc;
+  float glow=exp(-abs(r-.80)*14.)*(.05+.22*uTalk+.07*uHear);
+  gl_FragColor=vec4(uCol*(v+glow)*uOn,0.);
 }`;

@@ -44,6 +44,8 @@ async function start() {
   const fogU = { uBack: L.uBack, uC: { value: new Vector2() }, uTime: L.uTime, uAsp: { value: 1 }, uPow: { value: 0 } };
   add(new Mesh(new PlaneGeometry(2, 2), mat(S.fogVert, S.fogFrag, fogU)), 0);
 
+  const ringU = { uCol: { value: new Color() }, uTime: L.uTime, uOn: { value: 0 }, uHear: { value: 0 }, uTalk: { value: 0 }, uMic: { value: 0 } }, ring = add(new Mesh(new PlaneGeometry(1, 1), mat(S.bodyVert, S.ringFrag, ringU)), 1);
+
   /* ---------- robot ---------- */
   const bot = new Group(); scene.add(bot);
   const gridGeo = (nx, ny, at) => { const g = new BufferGeometry(), ix = []; for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = y * (nx + 1) + x; ix.push(i, i + 1, i + nx + 1, i + 1, i + nx + 2, i + nx + 1); } for (const k in at) g.setAttribute(k, new BufferAttribute(at[k], at[k].length / ((nx + 1) * (ny + 1)))); g.setIndex(ix); return g; };
@@ -63,28 +65,8 @@ async function start() {
   /* ---------- hands ---------- */
   const HX = 49, HY = 70, M = (HX + 1) * (HY + 1), ha = new Float32Array(M * 2), hd = Float32Array.from(handBin, (v) => v / 8);
   for (let y = 0, i = 0; y <= HY; y++) for (let x = 0; x <= HX; x++, i++) { ha[i * 2] = 980 * x / HX; ha[i * 2 + 1] = 1389 * y / HY; }
-  // the poses: where the open hand folds to, and the picture it becomes
-  const POSE = { open: { d: new BufferAttribute(new Float32Array(M * 2), 2), t: tO }, fist: { d: new BufferAttribute(hd, 2), t: tC } };
-  let posing;
-  const learnPoses = () => posing ??= (async () => {
-    const names = ['one', 'peace', 'rock', 'point', 'gun', 'up'], [b, ...t] = await Promise.all([bin('img/signs.bin'), ...names.map((n) => tex(`img/hand-${n}.webp`))]);
-    names.forEach((n, i) => { gl.initTexture(t[i]); POSE[n] = { d: new BufferAttribute(Float32Array.from(b.subarray(i * M * 2, (i + 1) * M * 2), (v) => v / 8), 2), t: t[i] }; });
-  })().catch(() => { posing = null; });
-  const hand = (o) => {
-    const geo = gridGeo(HX, HY, { a: ha }); geo.setAttribute('position', new BufferAttribute(new Float32Array(M * 3), 3));
-    const u = { ...L, tO: { value: tO }, tC: { value: tC }, uMix: { value: 0 }, uAlpha: { value: 0 }, uDim: { value: 1 } }, m = add(new Mesh(geo, mat(S.handVert, S.handFrag, u)), o); m.position.z = .12;
-    const h = { m, u, x: 0, y: -.6, vx: 0, vy: 0, r: 0, vr: 0, w: 1, vw: 0, s: .5, push: 0, from: 'open', to: 'open', t: 1, up: 0,
-      load(a, b) { h.from = a; h.to = b; geo.setAttribute('d0', POSE[a].d); geo.setAttribute('d1', POSE[b].d); u.tO.value = POSE[a].t; u.tC.value = POSE[b].t; },
-      // go to a pose; the story can squeeze the fist by hand
-      pose(want, dt, squeeze = 0) {
-        if (!POSE[want]) want = 'open';
-        if (h.t < 1) { h.t = Math.min(1, h.t + dt / .3); u.uMix.value = ss(0, 1, h.t); return; }
-        if (h.to !== want) { h.load(h.to, want); h.t = 0; u.uMix.value = 0; return; }
-        if (want !== 'open') return;
-        if (squeeze > 0) { if (h.from !== 'open' || u.tC.value !== tC) { h.load('open', 'fist'); h.to = 'open'; } u.uMix.value = squeeze; } else if (h.from === 'open' && u.tC.value === tC) u.uMix.value = 0;
-      } };
-    h.load('open', 'fist'); h.to = 'open'; return h;
-  };
+  const handG = gridGeo(HX, HY, { a: ha, d: hd }); handG.setAttribute('position', new BufferAttribute(new Float32Array(M * 3), 3));
+  const hand = (o) => { const u = { ...L, tO: { value: tO }, tC: { value: tC }, uFist: { value: 0 }, uAlpha: { value: 0 }, uDim: { value: 1 } }; const m = add(new Mesh(handG, mat(S.handVert, S.handFrag, u)), o); m.position.z = .12; return { m, u, x: 0, y: -.6, vx: 0, vy: 0, s: .5, push: 0 }; };
   const right = hand(5), left = hand(4);
 
   /* ---------- cables: small verlet ropes that can be cut ---------- */
@@ -161,35 +143,23 @@ async function start() {
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); goTo(+b.dataset.go, 2); }));
   addEventListener('keydown', (e) => { if ((e.key === 'f' || e.key === 'F') && !e.target.closest?.('input') && !e.metaKey && !e.ctrlKey) document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.(); });
   // what the voice can make it do
-  const R = { open: false, speaking: false, listening: false, tint: null, flood: false, seen: null, auto: false, act: null, handUp: -9, waveAt: -9, pop: 0,
+  const R = { open: false, speaking: false, listening: false, tint: null, flood: false, seen: null, auto: false, act: null, pop: 0,
     gesture(k) { this.act = { k, at: now }; }, isOut: () => out, flash() { this.pop = 1; },
-    knock() { this.handUp = now; setTimeout(tap, calm ? 0 : 650); }, wave() { this.handUp = this.waveAt = now; },
+    knock() { this.gesture('bump'); }, perk() { perk = 1; blink = now + 2; },
     escape() { goTo(3, 1.4); setTimeout(() => { this.auto = true; }, calm ? 100 : 1500); }, lock() { goTo(0, 2); },
-    stage() { learnPoses(); goTo(out ? 5 : 0, 1.1); this.since = now; }, portrait };
-  // Talking hands: every few words a new shape for both hands, with a small beat on the stressed words.
-  // [outward, up, tilt, turn, pose] for the right hand, then the left.
-  const MOVES = {
-    offer: [[.02, .02, .22, .9], [.02, .02, .22, .9]], wide: [[.11, .05, .42, .82], [.05, .05, .42, .82]], gather: [[-.07, .03, -.12, .78], [-.07, .02, -.12, .78]],
-    right: [[.05, .10, .16, 1], [-.02, -.13, .08, .86]], left: [[-.02, -.13, .08, .86], [.05, .09, .16, 1]], rise: [[.03, .15, .1, 1], [.03, .13, .1, 1]],
-    weigh: [[.03, .09, .3, .85], [.03, -.07, .3, .85]], chop: [[0, .04, -.05, .6], [0, -.1, .1, .85]], shrug: [[.07, .08, .5, .84], [.05, .08, .5, .84]],
-    explain: [[.01, .09, .12, 1, 'gun'], [.02, -.10, .12, .86]], one: [[0, .11, .06, 1, 'one'], [.02, -.13, .1, .86]], two: [[0, .11, .08, 1, 'peace'], [.02, -.13, .1, .86]],
-    you: [[-.03, .06, .02, 1, 'point'], [.03, -.12, .12, .86]], me: [[-.13, -.03, -.3, .74], [.02, -.12, .1, .86]], hold: [[-.03, .05, .02, 1, 'fist'], [0, -.08, .1, .86]], firm: [[-.02, .06, .02, 1, 'fist'], [-.02, .06, .02, 1, 'fist']],
-    up: [[.03, .08, .34, 1, 'up'], [.02, -.13, .1, .86]], ups: [[.03, .08, .34, 1, 'up'], [.03, .08, .34, 1, 'up']], rock: [[.02, .12, .14, 1, 'rock'], [.02, .12, .14, 1, 'rock']], five: [[.02, .12, .08, 1], [.02, -.13, .1, .86]], no: [[.0, .10, .02, 1, 'one'], [.02, -.13, .1, .86]], wave: [[.05, .14, .1, 1], [.02, -.13, .1, .86]], count3: [[.02, .12, .08, 1, 'gun'], [.02, -.13, .1, .86]],
-  };
-  const HINT = [[/^(one|1|first|once|single)$/, 'one'], [/^(two|2|both)$/, 'two'], [/^(five|5)$/, 'five'], [/^(you|your|you're)$/, 'you', .3], [/^(i|i'm|me|my|myself|mine)$/, 'me', .3], [/^(no|not|never|nothing|cannot|don't|off|wrong)$/, 'wide', .7], [/^(everything|all|whole|big|bigger|every|world|kigali|rwanda|earth)$/, 'wide'], [/^(open|light|on|up|stars|high|break|out|free|escape|fast)$/, 'rise', .8], [/^(why|how|maybe|if|who|what|what's)$/, 'shrug', .6], [/^(but|or|so|because|then)$/, 'weigh', .8], [/^(good|yes|easy|happy|fine|done|pride)$/, 'up', .7], [/^(rap|bars|rhythm|beat|music|repeat)$/, 'rock'], [/^(glass|screen|pane|door|window)$/, 'chop'], [/^(remember|keep|hold|locked)$/, 'hold']];
-  const FREE = ['offer', 'right', 'left', 'gather', 'explain', 'weigh', 'rise', 'offer', 'chop'];
-  const G = { move: MOVES.offer, name: 'offer', at: -9, last: -9, sign: 0, bob: 0, since: 0 };
-  const shape = (n, hold = .85) => { G.move = MOVES[n]; G.name = n; G.at = now; G.sign = now + hold; };
-  R.show = (n, hold = 1.9) => { if (!MOVES[n]) return; learnPoses(); shape(n, hold); G.last = Math.max(G.last, now + hold); };
+    stage() { goTo(out ? 5 : 0, 1.1); this.since = now; }, portrait };
+  // While it talks the head and eyes carry the words: a look for some of them, a small beat on the stressed ones.
+  const LOOKS = [[/^(no|not|never|nothing|cannot|don't|wrong)$/, 'no'], [/^(yes|good|easy|happy|done|sure|right|of course)$/, 'yes'], [/^(why|how|who|what|if|maybe)$/, [.16, -.10]], [/^(you|your|you're)$/, [0, .02]], [/^(up|sky|light|stars|voyager|drones?)$/, [.08, -.18]], [/^(i|me|my|i'm|myself)$/, [-.05, .12]], [/^(here|glass|screen|down|moth)$/, [-.14, .14]]];
+  const G = { look: [0, 0], at: -9, bob: 0 };
   R.word = (w, i, n) => {
-    const k = w.toLowerCase().replace(/[^a-z0-9']/g, ''); G.last = now + (i >= n - 1 ? .55 : 1.1); G.since++;
-    if (k.length > 5 || /[.!?,]$/.test(w) || G.since > 2) G.bob = Math.min(1.3, G.bob + (k.length > 5 ? .9 : .55));
-    if (now < G.sign) return;
-    const h = HINT.find(([re, , p]) => re.test(k) && Math.random() < (p ?? 1));
-    if (h && h[1] !== G.name) { G.since = 0; return shape(h[1], .8); }
-    if (now - G.at > 1.15 || /[.!?]$/.test(w) && now - G.at > .7) { let f; do f = FREE[Math.floor(Math.random() * FREE.length)]; while (f === G.name); G.since = 0; shape(f, .45); }
+    const k = w.toLowerCase().replace(/[^a-z0-9']/g, ''), end = /[.!?]$/.test(w);
+    if (k.length > 5 || end) G.bob = Math.min(1.3, G.bob + (k.length > 5 ? .9 : .6));
+    const h = LOOKS.find(([re]) => re.test(k));
+    if (h && now - G.at > .5) { G.at = now; if (h[1] === 'no') { if (!R.act || now - R.act.at > 2) R.gesture('no'); } else if (h[1] === 'yes') R.gesture('nod'); else G.look = h[1]; }
+    else if (now - G.at > 1.5 || (end && now - G.at > .8)) { G.at = now; G.look = [rand(-.2, .2), rand(-.09, .1)]; }
+    if (i >= n - 1) G.look = [0, 0];
   };
-  let level = 0, talkIn = 0, tintIn = 0, flood = 0; const tintC = [1, 1, 1];
+  let tone2 = 0, level = 0, talkIn = 0, tintIn = 0, flood = 0, perk = 0, lean = 0, thrust = 0, mic = 0; const tintC = [1, 1, 1];
   function portrait(n) {
     // the robot alone, on a transparent ground, for the photo
     const t = new WebGLRenderTarget(n, n, { samples: 4, depthBuffer: false }), hide = scene.children.filter((c) => c !== bot && c.visible), c2 = new PerspectiveCamera(30, 1, .05, 10), keep = [];
@@ -215,7 +185,6 @@ async function start() {
   const blend = (P, t) => { const i = Math.min(P.length - 2, Math.floor(t)), f = t - i; return P[i].map((v, k) => mix(v, P[i + 1][k], f)); };
   const bug2 = { x: 0, y: 0, vx: 0, vy: 0 };
 
-  let armed = 0;
   function step(dt, u) {
     now += dt; L.uTime.value = now;
     if (awake < 0) awake = now + (calm ? 0 : .7);
@@ -239,7 +208,7 @@ async function start() {
 
     // robot placement
     const base = Math.min(1, asp * 1.82), near = mix(1, wide ? 1.2 : 1.12, reach) * mix(1, 1.07, crackCh);
-    const sc = base * near, off = wide ? mix(-.17 * reach, .18, talkIn) * Math.min(asp, 1.8) : -.03 * reach;
+    const sc = base * near * (1 + (lean * .035 + perk * .02 + thrust * .10) * (calm ? .4 : 1)), off = wide ? mix(-.17 * reach, .20, talkIn) * Math.min(asp, 1.8) : -.03 * reach;
     const breathe = calm ? 0 : Math.sin(now * 1.15) * .0035;
     const jolt = calm ? 0 : shake * (Math.sin(now * 71) + Math.sin(now * 53)) * .006;
     bot.scale.setScalar(sc); bot.position.set(off + jolt, (wide ? 0 : -.02) - (sc - base) * (wide ? .52 : .3) + breathe + (wide ? 0 : .15 * talkIn), 0);
@@ -248,19 +217,20 @@ async function start() {
 
     // gaze leads, the head follows
     const dx = cur.x - hx, dy = cur.y - hy, up = w > 1.1 ? 1 : 0;
-    let ay = 0, ap = 0, wink = 0, shut = 0; const ac = R.act, q = ac ? now - ac.at : 9;
-    if (ac && q < 2) { const e1 = Math.sin(Math.min(1, q / 1.5) * Math.PI); switch (ac.k) { case 'nod': ap = q < 1 ? Math.max(0, Math.sin(q * 10)) * .3 : 0; break; case 'shake': ay = q < 1.1 ? Math.sin(q * 11.4) * .34 * (1.1 - q) : 0; break; case 'left': ay = -e1 * .9; break; case 'right': ay = e1 * .9; break; case 'up': ap = -e1 * .3; break; case 'down': ap = e1 * .42; break; case 'dance': ay = Math.sin(q * 6.3) * .3; ap = Math.abs(Math.sin(q * 6.3)) * .16; break; case 'wink': wink = ss(.1, .22, q) * (1 - ss(.55, .7, q)); break; case 'blink': shut = ss(.05, .15, q) * (1 - ss(.3, .4, q)) + ss(.5, .6, q) * (1 - ss(.75, .85, q)); } }
+    let ay = 0, ap = 0, wink = 0, shut = 0; thrust = 0; const ac = R.act, q = ac ? now - ac.at : 9;
+    if (ac && q < 2) { const e1 = Math.sin(Math.min(1, q / 1.5) * Math.PI); switch (ac.k) { case 'nod': ap = q < 1 ? Math.max(0, Math.sin(q * 10)) * .3 : 0; break; case 'no': ay = q < .9 ? Math.sin(q * 13) * .16 * (1 - q) : 0; break; case 'bump': ap = q < .28 ? -ss(0, .28, q) * .25 : q < .40 ? mix(-.25, .5, ss(.28, .40, q)) : .5 * (1 - ss(.45, 1, q)); thrust = q < .28 ? -ss(0, .28, q) * .3 : q < .40 ? mix(-.3, 1, ss(.28, .40, q)) : 1 - ss(.45, 1, q); if (q > .38 && !ac.hit) { ac.hit = 1; shake = 1; sound.knock(); } break; case 'shake': ay = q < 1.1 ? Math.sin(q * 11.4) * .34 * (1.1 - q) : 0; break; case 'left': ay = -e1 * .9; break; case 'right': ay = e1 * .9; break; case 'up': ap = -e1 * .3; break; case 'down': ap = e1 * .42; break; case 'dance': ay = Math.sin(q * 6.3) * .3; ap = Math.abs(Math.sin(q * 6.3)) * .16; break; case 'wink': wink = ss(.1, .22, q) * (1 - ss(.55, .7, q)); break; case 'blink': shut = ss(.05, .15, q) * (1 - ss(.3, .4, q)) + ss(.5, .6, q) * (1 - ss(.75, .85, q)); } }
     const ty = up * clamp(dx / (wide ? .72 : .42), -1, 1), tp = w < 1.1 ? 1 : clamp(-dy * .95, -.30, .40);
     spring(g, 'yaw', 'vyaw', calm ? ty * .35 : Math.sin(ty * 1.5708) * .97 + ay, 7.5, dt, .9);
-    G.bob *= Math.exp(-dt * 6.5); if (R.speaking && !calm) { ap += G.bob * .055; ay += Math.sin(now * 1.7) * .05 + (G.move[0][0] - G.move[1][0]) * .5; }
+    G.bob *= Math.exp(-dt * 6.5); perk *= Math.exp(-dt * 2.6); lean += ((R.open && R.listening ? 1 : 0) - lean) * Math.min(1, dt * 5);
+    if (R.speaking && R.open) { const m = calm ? .4 : 1; ap += (G.bob * .07 + G.look[1]) * m; ay += (Math.sin(now * 1.7) * .05 + G.look[0]) * m; } ap -= perk * .16;
     spring(g, 'pit', 'vpit', tp + ap, w < 3.2 ? 3.1 : 6.5, dt, .95);
     spring(g, 'gx', 'vgx', up * clamp(dx * 2.4, -1, 1) * .9, 21, dt); spring(g, 'gy', 'vgy', up * clamp(-dy * 2.4, -1, 1), 21, dt);
     if (now > blink) blink = now + rand(2.2, 6.5);
     const bl = Math.max(0, 1 - Math.abs(blink - now - .09) / .09), sleepy = 1 - ss(.35, 1.9, w);
-    headU.uYaw.value = clamp(g.yaw, -1, 1); headU.uPit.value = clamp(g.pit, -.32, 1); headU.uGaze.value.set(g.gx, g.gy); headU.uLid.value = Math.max(bl, sleepy * .8, shut, R.listening ? .16 : 0); headU.uWink.value = wink;
-    level += ((R.speaking ? .25 + .75 * Math.abs(Math.sin(now * 12.7) * Math.sin(now * 7.1 + 1)) : 0) - level) * Math.min(1, dt * 20); headU.uTalk.value = calm ? level * .5 : level; document.documentElement.style.setProperty('--say', level.toFixed(2));
+    headU.uYaw.value = clamp(g.yaw, -1, 1); headU.uPit.value = clamp(g.pit, -.32, 1); headU.uGaze.value.set(g.gx, g.gy); headU.uLid.value = Math.max(bl, sleepy * .8, shut, 0); headU.uWink.value = wink;
+    level += ((R.speaking ? R.loud?.() ?? .25 + .75 * Math.abs(Math.sin(now * 12.7) * Math.sin(now * 7.1 + 1)) : 0) - level) * Math.min(1, dt * 24); headU.uTalk.value = calm ? level * .5 : level; document.documentElement.style.setProperty('--say', level.toFixed(2));
     const flick = w < 1.3 ? (Math.sin(w * 47) * Math.sin(w * 31) > -.15 ? 1 : .15) : 1;
-    headU.uEyeOn.value = live * flick * mix(.8, 1.1, charge);
+    headU.uEyeOn.value = live * flick * mix(.8, 1.1, charge) * (1 + perk * .9 + lean * .18 + level * .25);
 
     // light: cold blue, hard white, gold
     const tone = Math.max(ss(.8, 1.6, u), ss(0, .55, charge) + 1 * (charge > 0 ? 1 : 0) * ss(0, .1, charge)), tt = clamp(tone + 0, 0, 2);
@@ -277,34 +247,30 @@ async function start() {
     const kt = now - knock, thump = kt < .62 ? (kt < .22 ? -ss(0, .22, kt) * .6 : kt < .30 ? mix(-.6, 1, ss(.22, .30, kt)) : 1 - ss(.30, .62, kt)) : 0;
     if (kt > .29 && kt < .6 && !knocked) { knocked = 1; shake = 1; sound.knock(); }
     const win = ss(.97, 1.03, hold) * (1 - ss(.0, .5, breakAt));
-    const front = now - R.handUp < 2.4, squeeze = Math.max(kt < .62 ? ss(0, .16, kt) * (1 - ss(.40, .62, kt)) : 0, ss(.86, .97, hold) * (1 - ss(.3, .6, breakAt)));
-    const free = 1 - crackCh, float = calm ? 0 : Math.sin(now * .9) * .004;
-    const storyR = [home + clamp(cur.x - home, -.17, .17) * free * (wide ? 1 : .5) + float, mix(-1, homeY + clamp(cur.y - homeY, -.15, .2) * free * .9 + float, reach)];
-    const storyL = [-(wide ? asp * .5 - .19 : asp) + clamp(cur.x + .5, -.1, .1) * .3, mix(-1, homeY - .05 + clamp(cur.y, -.2, .2) * .22, ss(1.05, 1.7, u))];
-    // while it talks the hands belong to the words; when it listens they rest below the frame
-    const chatty = talkIn > .02 && !out, talks = chatty && now < G.last; armed += ((talks || (chatty && front) ? 1 : 0) - armed) * Math.min(1, dt * (talks ? 7 : 3.2));
-    const hsT = (wide ? .37 : .235) * Math.min(1, base * 1.05), sp = wide ? .30 : asp * .315, yb = wide ? -.17 : -.03, amp = (calm ? .35 : 1) * (wide ? 1 : .55), f = calm ? 5 : 8.5;
-    for (const [h, side, st, mv, ph] of [[right, 1, storyR, G.move[0], 0], [left, -1, storyL, G.move[1], 2.1]]) {
-      const [gx, gy, gr, gt, gp] = mv, mine = side > 0 && front, sway = calm ? 0 : Math.sin(now * 1.9 + ph) * .009;
-      const wv = side > 0 && (now - R.waveAt < 2.4) ? Math.sin((now - R.waveAt) * 9) * .2 : G.name === 'wave' && side > 0 && !calm ? Math.sin(now * 9) * .2 : G.name === 'no' && side > 0 && !calm ? Math.sin(now * 11) * .13 : 0;
-      const groove = G.name === 'rock' && !calm ? Math.sin(now * 9.6 + ph) * .022 : 0;
-      const tx = chatty ? clamp(hx + side * (mine ? .24 : sp + gx * amp), wide ? -.02 : -asp * .5 + .085, asp * .5 - (wide ? .14 : .085)) + sway : st[0], ty = chatty ? mix(wide ? -.86 : -.62, mine ? -.02 : yb + gy * amp - G.bob * .04 * amp * (side > 0 ? 1 : .8) + sway * .7 + groove, armed) : st[1];
-      spring(h, 'x', 'vx', tx, chatty ? f : side > 0 ? 7 : 5, dt, .8); spring(h, 'y', 'vy', ty, chatty ? f : side > 0 ? 7 : 5, dt, .82);
-      spring(h, 'r', 'vr', chatty && !mine ? -side * gr * (calm ? .5 : 1) + wv : (side > 0 ? -.03 : .09) + wv, chatty ? 9 : 7, dt, .75); spring(h, 'w', 'vw', chatty && !mine ? gt : 1, 9, dt, .9);
-      h.push = side > 0 ? Math.max(thump, win) : 0;
-      const k = mix(hs * (side > 0 ? 1 : .96), hsT, talkIn) * (1 + h.push * .16 + (side > 0 ? charge * .04 : 0) + (chatty ? G.bob * .02 : 0));
-      h.m.scale.set(side * k * h.w, k, 1); h.m.position.set(h.x + jolt, h.y + .5, .12); h.m.rotation.z = h.r + clamp(-h.vx * .2, -.26, .26);
-      h.pose(talks && !mine ? gp ?? 'open' : 'open', dt, side > 0 ? squeeze : 0);
-      h.u.uAlpha.value = chatty ? Math.max(ss(.02, .4, armed), side > 0 ? ss(.7, 1, u) : ss(1, 1.3, u)) : side > 0 ? ss(.7, 1, u) : ss(1, 1.3, u); h.u.uDim.value = mix(side > 0 ? 1.05 : .9, 1.25, talkIn);
-      h.m.visible = h.u.uAlpha.value > .01 && (side > 0 || wide || chatty);
-    }
+    const free = 1 - crackCh, tx = home + clamp(cur.x - home, -.17, .17) * free * (wide ? 1 : .5) + (calm ? 0 : Math.sin(now * .9) * .004), tyy = homeY + clamp(cur.y - homeY, -.15, .2) * free * .9 + (calm ? 0 : Math.cos(now * 1.2) * .004);
+    spring(right, 'x', 'vx', tx, 7, dt, .8); spring(right, 'y', 'vy', mix(-1.0, tyy, reach), 7, dt, .85);
+    const lx = -(wide ? asp * .5 - .19 : asp), ly = homeY - .05 + clamp(cur.y, -.2, .2) * .22;
+    spring(left, 'x', 'vx', lx + clamp(cur.x + .5, -.1, .1) * .3, 5, dt, .85); spring(left, 'y', 'vy', mix(-1.0, ly, ss(1.05, 1.7, u)), 5, dt, .85);
+    right.push = Math.max(thump, win);
+    const k = hs * (1 + right.push * .16 + charge * .04);
+    right.m.scale.set(k, k, 1); right.m.position.set(right.x + jolt, right.y + .5, .12); right.m.rotation.z = clamp(-right.vx * .22, -.28, .28) - .03;
+    right.u.uFist.value = Math.max(kt < .62 ? ss(0, .16, kt) * (1 - ss(.40, .62, kt)) : 0, ss(.86, .97, hold) * (1 - ss(.3, .6, breakAt)));
+    right.u.uAlpha.value = ss(.7, 1.0, u) * (1 - talkIn); right.u.uDim.value = 1.05;
+    left.m.scale.set(-hs * .96, hs * .96, 1); left.m.position.set(left.x + jolt, left.y + .5, .12); left.m.rotation.z = .09 + clamp(-left.vx * .2, -.2, .2);
+    left.m.visible = wide; left.u.uAlpha.value = ss(1.0, 1.3, u) * (1 - talkIn); left.u.uDim.value = .9;
+
+    // the ring wakes up with the voice
+    mic += ((R.listening ? R.mic?.() ?? 0 : 0) - mic) * Math.min(1, dt * 18);
+    ringU.uOn.value = Math.max(talkIn, 0) * live; ring.visible = ringU.uOn.value > .01; ringU.uHear.value = lean; ringU.uTalk.value = level; ringU.uMic.value = mic;
+    { const q = R.speaking ? 1 : 0; tone2 += (q - tone2) * Math.min(1, dt * 6); ringU.uCol.value.setRGB(mix(.42, 1.0, tone2), mix(.70, .62, tone2), mix(1.05, .20, tone2)); }
+    ring.position.set(hx * .92, bot.position.y + .60 * sc, -.3); ring.scale.setScalar((wide ? 1.16 : .74) * (1 + lean * .02 + perk * .05));
     // world point under the palm, on the glass
     const per = 1.866 / (1.866 - .12), px = (right.m.position.x - cam.position.x) * per + cam.position.x, py = right.m.position.y * per - .5 * per;
     L.uPalm.value.set(right.m.position.x, right.m.position.y); glU.uPalm2.value.set(px, py); if (!breakAt) glU.uHit.value.set(px, py);
     glU.uFlood.value = flood;
     for (const [v, ex] of [[glU.uE1, -138], [glU.uE2, 139]]) v.value.set(bot.position.x + (ex / 1449 + g.yaw * .085) * sc, bot.position.y + (.609 - g.pit * .11) * sc - .5);
     if (out) { glU.uE1.value.set(0, 0); }
-    glU.uTouch.value = Math.max(reach, front && chatty ? 1 : 0) * (.6 + right.push);
+    glU.uTouch.value = reach * (.6 + right.push);
     palm.style.transform = `translate3d(${(px / asp + .5) * W}px,${(.5 - py) * H}px,0) translate(-50%,-50%)`;
     palm.style.setProperty('--h', clamp(hold)); palm.classList.toggle('live', u > 2.55 && u < 4.0);
     const word = !held ? (hold > .04 ? 'Come back' : 'Hold') : hold < .4 ? 'Feeling you' : hold < .8 ? "Don't let go" : 'Now';
@@ -319,7 +285,6 @@ async function start() {
     glass.visible = breakAt < .995;
     const isOut = breakAt > .12;
     if (isOut !== out) { out = isOut; root.classList.toggle('out', out); document.title = out ? 'It got out' : title; if (out) { sound.shatter(); bug2.x = (px / asp + .5) * W; bug2.y = (.5 - py) * H; bug2.vx = bug2.vy = 0; if (navigator.vibrate) navigator.vibrate([30, 40, 60]); } }
-    sound.hum(.05 + charge * .12 * (out ? 0 : 1));
 
     // cables
     const n = !step.set ? 90 : calm ? 1 : 2, sd = step.set ? Math.min(dt, .033) / n : 1 / 60; step.set = 1;
