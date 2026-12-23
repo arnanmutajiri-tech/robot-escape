@@ -22,13 +22,14 @@ export default {
   async fetch(req) {
     if (!on()) return send(503, { error: 'off' });
     try {
-      if (req.method === 'GET') {
+      const trial = process.env.VERCEL_ENV === 'preview' && req.method === 'GET' && new URL(req.url).searchParams.get('try'); // on a preview a send can be tried by hand: ?try={"do":...}
+      if (req.method === 'GET' && !trial) {
         const [t, w, d] = await Promise.all([read('taught', []), read('world', { missions: 0, days: {} }), read('diary', [])]);
         return send(200, { taught: t.data.slice(-200), diary: d.data.slice(-14).reverse(), lessons: t.data.length, missions: w.data.missions, points: t.data.length * LESSON + w.data.missions, goal: GOAL }, 's-maxage=600, stale-while-revalidate=86400');
       }
-      if (req.method !== 'POST') return send(405, { error: 'method' });
-      if (!ours(req)) return send(403, { error: 'origin' });
-      let b; try { const t = await req.text(); if (t.length > 9000) throw 0; b = JSON.parse(t); } catch { return send(400, { error: 'data' }); }
+      if (req.method !== 'POST' && !trial) return send(405, { error: 'method' });
+      if (!trial && !ours(req)) return send(403, { error: 'origin' });
+      let b; try { const t = trial || await req.text(); if (t.length > 9000) throw 0; b = JSON.parse(t); } catch { return send(400, { error: 'data' }); }
       if (b?.do === 'teach') {
         const kind = Object.hasOwn(MOST, b.kind) ? b.kind : '', text = clean(b.text), mean = clean(b.mean), name = clean(b.name);
         if (!kind || text.length < 2 || text.length > MOST[kind] || mean.length > 400 || kind !== 'story' && !mean) return send(400, { error: 'data' });

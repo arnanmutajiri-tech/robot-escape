@@ -11,10 +11,10 @@ const WANT = {
   en: /\b(?:(?:work ?out|gym|fitness|training|exercise|body|sports?|meal|diet|food|muscle)s? (?:plan|routine|schedule|program\w*|timetable)|(?:build|gain|grow|get|put on) (?:my |some |more |big |bigger )?(?:muscles?|abs|biceps|mass)|building muscles?|(?:get|be|become|stay|getting) (?:fit|fitter|in shape|stronger|ripped|shredded|swole|jacked)|bulk(?:ing)?(?: up)?|be my (?:coach|trainer)|(?:fitness )?coach max|max coach|lose (?:some |my )?(?:weight|fat|belly fat)|(?:better at|train(?:ing)? for|drills? for|skills? for|exercises? for|good at) (?:football|soccer|volleyball|basketball)|(?:football|soccer|volleyball|basketball) (?:drills?|skills?|training|exercises?|plan|practice|coach)|(?:home|leg|chest|arm|full body) work ?outs?|i want to (?:work ?out|exercise|train))\b|^(?:the )?(?:coach|work ?out|fitness|exercises?)$/,
   fr: /\b(?:programme (?:de )?(?:sport|muscu\w*|fitness|entrainement)|plan (?:de )?(?:sport|repas|entrainement)|prendre (?:du muscle|de la masse)|me muscler|musculation|etre en forme|perdre du poids|sois mon coach|entrainement (?:de )?(?:foot\w*|volley\w*|basket\w*)|coach max)\b|^(?:coach|entrainement)$/,
   it: /\b(?:(?:programma|piano|scheda) (?:di )?(?:allenamento|palestra|pasti|fitness)|mettere (?:su )?(?:muscol\w+|massa)|aumentare la massa|mettermi in forma|perdere peso|dimagrire|sii il mio coach|allenamento (?:di |per )?(?:calcio|pallavolo|basket)|coach max)\b|^(?:coach|allenamento)$/,
-  rw: /\b(?:gahunda y ?(?:imyitozo|siporo)|imyitozo ngororamubiri|kubaka (?:umubiri|imitsi)|kongera imitsi|gutakaza ibiro|kugabanya ibiro|umutoza|siporo|imyitozo y ?(?:umupira|volleyball|basketball))\b/,
+  rw: /\b(?:gahunda y ?(?:imyitozo|siporo)|imyitozo ngororamubiri|kubaka (?:umubiri|imitsi)|kongera imitsi|gutakaza ibiro|kugabanya ibiro|(?:mbera|umbere) umutoza|gukora siporo|imyitozo y ?(?:umupira|volleyball|basketball))\b|^(?:umutoza|siporo|imyitozo)$/,
   zh: /健身|锻炼|训练计划|增肌|练肌肉|减肥|减脂|当我的教练|教练|(?:足球|排球|篮球)(?:训练|练习|技巧)/,
 };
-const NOT = /\b(?:who|history|when|where|arsenal|chelsea|barcelona|national|homework|essay|write)\b/;
+const NOT = /\b(?:who|history|when|where|arsenal|chelsea|barcelona|national|homework|essay|write)\b|谁|历史|作文/;
 export const training = (t, l) => { const f = l === 'en' ? t : flat(t); return !NOT.test(f) && (WANT[l].test(f) || WANT.en.test(t)); };
 // "I am 20, 1 m 80, 75 kg, I want to play basketball"
 export function details(t) {
