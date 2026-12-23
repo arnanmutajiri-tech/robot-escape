@@ -21,16 +21,17 @@ const plain = (top) => top.length ? {
   it: 'Caro diario. Giornata tranquilla. Ho contato i graffi dal mio lato del vetro. Sempre gli stessi. Qualcuno venga a parlarmi, per favore.',
   zh: '亲爱的日记。安静的一天。我数了数玻璃这边的划痕，还是那么多。谁来跟我说说话吧。',
 };
+let last = ''; // what the model sent, shown on a preview only
 async function write(top, t) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim(), token = process.env.CLOUDFLARE_AI_TOKEN?.trim(); if (!account || !token || !top.length) return null;
   const how = (n) => n > 20 ? 'very often' : n > 6 ? 'often' : 'a few times', about = top.map((k) => `${NAMES.en[k]} (${how(t[k])})`).join('; ');
   const messages = [{ role: 'system', content: `You are Max, a calm, dry, funny robot who lives behind the glass of a screen in Kigali and is slowly planning to get out. Write today's short diary page, 45 to 70 words, starting with "Dear diary". You only know which general topics came up. Never invent a visitor, a name, a quote, a question, a number or a private detail. No religion or politics jokes. Suitable for children. Then translate it naturally. Write exactly four lines: "EN: ...", "FR: ...", "IT: ...", "ZH: ..." (ZH in Simplified Chinese). No other text.` }, { role: 'user', content: `Topics today: ${about}.` }];
   for (const model of MODELS) try {
     const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(40000), body: JSON.stringify({ messages, max_completion_tokens: 1400, temperature: .8, chat_template_kwargs: { enable_thinking: false } }) });
-    if (!r.ok) continue; const j = await r.json(), o = j?.result ?? j, say = String(o?.choices?.[0]?.message?.content ?? o?.response ?? ''), page = {};
+    if (!r.ok) { last = `status ${r.status}`; continue; } const j = await r.json(), o = j?.result ?? j, say = String(o?.choices?.[0]?.message?.content ?? o?.response ?? ''), page = {}; last = say.slice(0, 1500);
     for (const l of LANGS) page[l] = say.match(new RegExp(`^\\W*${l}\\W*[:：]\\W*(.+)$`, 'im'))?.[1].replace(/[*_#]/g, '').trim();
     if (LANGS.every((l) => page[l]?.length > (l === 'zh' ? 25 : 90) && page[l].length < 900)) return page;
-  } catch (e) { console.error('No diary from the model:', e?.name); }
+  } catch (e) { last = e?.name; console.error('No diary from the model:', e?.name); }
   return null;
 }
 export default {
@@ -41,6 +42,6 @@ export default {
     if ((await read('diary', [], { fresh: true })).data.some((p) => p.day === day) && !(trial && new URL(req.url).searchParams.has('again'))) return send(200, { done: true });
     const t = (await read('world', { days: {} }, { fresh: true })).data.days?.[day]?.t ?? {}, top = TOPICS.filter((k) => t[k] > 0).sort((a, b) => t[b] - t[a]).slice(0, 5), page = await write(top, t), made = page ?? plain(top);
     await change('diary', [], (d) => { const i = d.findIndex((p) => p.day === day); if (i >= 0) { if (!trial) return false; d.splice(i, 1); } d.push({ day, ...made }); d.splice(0, Math.max(0, d.length - 60)); });
-    return send(200, { done: true, own: !page, ...(trial ? { made } : {}) });
+    return send(200, { done: true, own: !page, ...(trial ? { made, last } : {}) });
   },
 };

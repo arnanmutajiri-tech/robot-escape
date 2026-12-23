@@ -51,7 +51,7 @@ English, French, Kinyarwanda, Italian and Chinese, all with the same recorded vo
 
 For accents it looks at the recogniser's other guesses and at words that sound alike. If it is not sure, it asks "Did you mean ...?" instead of refusing.
 
-There is no AI service behind it: the answers are rules in `src/`. Speech recognition is the browser's own, and some browsers send the sound to Apple or Google for it. Its voice is a set of recordings made once with `tools/voice.py`; iPhones use the phone's own voice where it has a male one. The site stores your name, your language and a note that you turned the microphone on, only on your device. Camera pictures stay on the device. Music plays in YouTube's official player.
+Most answers are rules in `src/`; only questions outside them go to a language model (see below). Speech recognition is the browser's own, and some browsers send the sound to Apple or Google for it. Its voice is a set of recordings made once with `tools/voice.py`; iPhones use the phone's own voice where it has a male one. The site stores your name, your language and a note that you turned the microphone on, only on your device. Camera pictures stay on the device. Music plays in YouTube's official player.
 
 ### When it answers
 
@@ -59,6 +59,29 @@ Max waits until the visitor has stopped, then answers the whole sentence. The wa
 
 #### Over music
 On a computer the song plays at 60% while the microphone is on. When somebody speaks up it drops to 14% at once, and to 8% after the name. Chrome 135 or newer listens to a microphone with the page's own music taken out (`voice.track`); if that fails, the ordinary microphone is used. A rough version of the name ("mac", "marks") counts while a song plays, and a clear "stop the music", "next song" or "volume down" works without the name. Music from other speakers in the room cannot be removed or turned down. iPhones cannot listen while a song plays.
+
+## Max's skills
+
+The gold "Max's skills" button lists them; all can be asked for by voice too.
+
+| Skill | Where | What to know |
+| --- | --- | --- |
+| Chef Max | `src/chef.js`, `src/recipes.js` | 15 recipes checked against food safety sources, step by step with a timer. Other dishes come from the language model with a "nobody checked this" note |
+| Coach Max | `src/coach.js`, `src/moves.js` | worked out on the device, nothing sent or stored. Under 18: no weight, no loss, no gym load. No loss plan below or inside the healthy weight range |
+| Two sides, future you, story by the fire | `src/skills.js` | the language model, with the rules in `site/api/ask.mjs` |
+| Teach Max, escape plan, diary | `src/together.js`, `site/api/world.mjs` | shared by all visitors, see below |
+| Message in the glass | `src/together.js` | stays in the visitor's browser, with a calendar file as a copy |
+
+Words about self-harm or trouble with eating are answered with care before any skill or game (`worry` in `src/skills.js`).
+
+### What Max remembers for everybody
+
+A few small files in a private Vercel Blob store (`site/api/_store.mjs`).
+
+- **Approving lessons:** open https://robot-escape-git-review-arnan.vercel.app/api/review and sign in to Vercel. The page exists only on the `review` branch preview, never on the live site. After changing it, push `main` to `review` as well.
+- **The glass:** a lesson counts 10, a mission 1. At 500 (`GOAL`) Max gets out by himself.
+- **The diary:** `site/api/diary.mjs` runs once a day between 22:00 and 23:00 in Kigali. It only knows topic names and counts, never words or names.
+- **Cost:** none on Vercel's Hobby plan. About 2,000 writes a month are free, so at most 20 lessons a day are taken and small counts are saved in groups. Over the limit the store stops; the rest of the site keeps working.
 
 ## Songs outside the list
 
@@ -112,6 +135,7 @@ Built with Three.js and Lenis. No trackers, no cookies, strict security headers 
 | `site/api/ask.mjs`, `src/think.js` | the language model for everything else |
 | `src/maths.js` | sums, equations, units and shapes, worked out exactly |
 | `site/api/song.mjs` | the YouTube search, on the server |
+| `src/skilltext.js`, `src/togethertext.js`, `src/sheet.js` | words in the skill panels; the panel itself |
 | `src/everyday.js` | everyday questions and answers in five languages, and the words that mean a sentence is not finished |
 | `src/music.js` | the song list and the player |
 | `src/sound.js` | the sounds and the drum machine |
