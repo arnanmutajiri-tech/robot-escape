@@ -1,0 +1,1 @@
+This branch keeps the private page where Arnan approves what visitors taught Max. It lives on its own preview address, behind the Vercel login. Merge main into it when the page changes; do not merge it back.
