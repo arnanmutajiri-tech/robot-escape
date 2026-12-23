@@ -12,6 +12,7 @@ import { personal, LOCKED } from './personal.js';
 import { BIBLES, VERSES } from './verses.js';
 import { SUBJECTS, WISHES, IT, subjects, order, either } from './sense.js';
 import { think } from './think.js';
+import { skills, worry } from './skills.js';
 import { calc, show } from './maths.js';
 export { NAME, CALLED, WAKE };
 
@@ -499,7 +500,7 @@ export function ready(raw) {
   if (game) return game.type === 'riddle' && /^(?:(?:um+|uh+|hmm+|maybe|is it|is that|it is|it'?s|that'?s|i think|i guess|i said|the answer is|c est|je pense que|a|an|the|un|une|le|la|like|but|because)(?: |$))+$/.test(lang === 'en' ? t : flat(t)) ? 'open' : 'short';
   const o = opener(t); if (o) { const k = unfinished(o[1]) ? 'open' : lang === 'en' && !direct(o[1], {}, true) ? 'none' : 'more'; return k; }
   if (!pend) { const s = calc(t, lang); if (s && (s.part || !s.error || WHOOPS[s.error])) return s.part || s.error === 'half' ? 'open' : 'more'; }
-  if (think.big(t, lang)) return 'more';
+  if (skills.mode || skills.named(t, lang) || think.big(t, lang)) return 'more';
   if (lang === 'en' && QUICK.test(t)) return 'quick';
   if (fine(t)) return 'sure';
   if (/^(what|why|how|who|where|when)$/.test(t)) return 'more';
@@ -525,6 +526,9 @@ export function answer(raw, c, others = []) {
   if (!t) return called ? { called: true, ...pick('y', [named('Yes', '?'), { say: 'I am here.' }, { say: 'Go ahead.' }, { say: 'Listening.' }]) } : null;
   const guesses = [t, ...others.map((o) => clean(o)[0]).filter((o) => o && o !== t)];
   if (game?.type === 'riddle') { const g = guesses.find((x) => fits(game.r, x) === 'yes'); if (g && !fits(game.r, t)) guesses.unshift(g); } // "a tower" may have been a towel
+  { const w = worry(t, lang); if (w) { game = null; skills.end(); return finish({ do: 'care', say: w }, t, c); } }
+  if (skills.mode && think.grave(t)) skills.end();
+  if (!(game && !skills.named(t, lang)) && (skills.mode || skills.named(t, lang))) { const r = skills.route(t, raw.replace(CALLED, ' ').replace(/^[\s,.!]+/, '').trim(), lang, c.brain); if (r) { game = null; ask = ''; return finish({ soft: true, ...r }, t, c); } }
   // Writing jobs, long questions and "why?" after a thought go to the language model, unless the subject is one we only answer ourselves.
   const asked = raw.replace(CALLED, ' ').replace(/^[\s,.!]+/, '').trim(), calm = c.brain && !game && !think.grave(t) && !(topic === 'quiet' && Date.now() - since < 9e4), ponder = () => finish({ soft: true, do: 'think', what: asked }, t, c);
   if (!game && /^(?:please |can you |could you |i want you to )*(?:build|make|create|code|design|program) (?:me |us )?(?:an?|my|the|some) (?:\w+ ){0,3}(?:web ?sites?|apps?|web ?pages?|video games?)\b/.test(t)) return finish({ soft: true, say: 'A whole website is too big a job from in here. Arnan builds those. Ask me for a small piece instead.' }, t, c);

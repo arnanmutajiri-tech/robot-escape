@@ -32,10 +32,11 @@ export const think = {
   // "Why?" or "make it shorter", soon after one of its answers
   follows: (t) => Date.now() - at < (/lesson|lecon|lezione|isomo|课/.test(flat(t)) ? 1800000 : 120000) && MORE.test(flat(t)) && words(t) < 12,
   forget() { past = []; at = 0; },
-  async ask(q, lang) {
-    const long = LONG.test(flat(q.toLowerCase())) && !/^(?:what|who|why|how|when|where|is|are)\b/i.test(q);
+  async ask(q, lang, mode, fresh) {
+    if (fresh) this.forget();
+    const long = !mode && LONG.test(flat(q.toLowerCase())) && !/^(?:what|who|why|how|when|where|is|are)\b/i.test(q);
     try {
-      const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: q.slice(0, 700), lang, long, past: Date.now() - at < 30 * 60000 ? past : [] }), signal: AbortSignal.timeout?.(55000) });
+      const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: q.slice(0, 700), lang, long, mode, past: Date.now() - at < 30 * 60000 ? past : [] }), signal: AbortSignal.timeout?.(55000) });
       const j = await r.json(); if (!j.say) { if (j.error === 'off') off = Date.now() + 36e5; else if (j.error === 'limit') off = Date.now() + 6e5; return { error: j.error ?? 'model' }; }
       past = [...past, [q.slice(0, 700), j.say.slice(0, 6000)]].slice(-3); at = Date.now(); return { say: j.say, long, cut: j.cut };
     } catch { return { error: 'model' }; }

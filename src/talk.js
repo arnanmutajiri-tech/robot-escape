@@ -1,6 +1,7 @@
 // Listening, speaking, the camera and the flashlight.
 import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome, thought } from './mind.js';
 import { think, split } from './think.js';
+import { skills, argue, part, SIDES, WINNER } from './skills.js';
 import { PACKS } from './lang.js';
 import { ROUGH, BARE } from './name.js';
 import { voice } from './voice.js';
@@ -24,13 +25,13 @@ export function initTalk(R) {
 
   /* ---------- speaking ---------- */
   // Shows the words as they are said. v lists the recorded clips for answers that change every time.
-  function say(text, v, own, quiet) {
+  function say(text, v, own, quiet, pitch) {
     text = tr(text); v = v?.map(tr);
     const id = ++saying, words = text.split(' '), ends = []; let c = 0, shown = 0;
     for (const w of words) ends.push(c += w.length + 1);
     voice.stop(); ear.pause(); said.textContent = ''; const wide = text.replace(/[\u4e00-\u9fff]/g, 'xx').length; said.className = wide > 200 ? 'longer' : wide > 100 ? 'long' : ''; $('#live').textContent = text; R.speaking = true; state();
     const show = (f) => { if (id !== saying) return; const n = f >= 1 ? words.length : ends.findIndex((e) => e > f * c) + 1; if (n <= shown) return; said.textContent = words.slice(0, n).join(' '); while (shown < n) R.word(words[shown], shown++, words.length); };
-    return voice.say(text, { v, own, muted: muted || quiet, show, live: () => id === saying }).then(() => {
+    return voice.say(text, { v, own, pitch, muted: muted || quiet, show, live: () => id === saying }).then(() => {
       if (id !== saying) return false;
       show(1); R.speaking = false; ear.after(); state(); return true;
     });
@@ -186,7 +187,7 @@ export function initTalk(R) {
     beat.stop();
     let line = a.say, v = a.v, then, quiet = false;
     const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); Array.isArray(s) ? tune.found(s) : tune.start(s); };
-    $('#chips').classList.toggle('all', a.do === 'help'); $('#find').hidden = true; $('#find').classList.remove('big'); links(); page();
+    $('#chips').classList.toggle('all', a.do === 'help'); $('#find').hidden = true; $('#find').classList.remove('big'); links(); page(); choices();
     switch (a.do) {
       case 'play': { begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; if (phone && a.where !== 'youtube') spotify(a.style ? `${a.style} music` : 'top hits'); break; }
       case 'next': if (playing()) { tune.next(); line = 'Next one.'; quiet = apple; ear.sleepy = true; } else line = 'Next what? Ask me to play something first.'; break;
@@ -228,6 +229,21 @@ export function initTalk(R) {
         if (got.error === 'limit' || got.error === 'slow') { more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); line = got.error === 'slow' ? 'One moment. You ask faster than I think.' : 'I have done all my deep thinking for today. This one I can only look up.'; break; }
         return reply(text, spoken, others, null, true); // no model: what it would have said on its own
       }
+      case 'skill': {
+        const asked = think.ask(a.what, language(), a.mode, a.fresh), soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
+        if (!soon) { await say(a.mode === 'elder' && a.fresh ? 'Come closer to the fire. Let me remember.' : THINKING[n % THINKING.length]); if (n !== busy) return; }
+        const got = soon ?? await asked; if (n !== busy) return;
+        if (!got.say) { skills.end(); line = got.error === 'grave' ? 'That is not something I play with.' : got.error === 'slow' ? 'One moment. You ask faster than I think.' : got.error === 'model' ? 'I lost my train of thought. Try me again in a moment.' : 'I have done all my deep thinking for today. Ask me for this one tomorrow.'; break; }
+        if (a.mode === 'sides') {
+          const l = argue(got.say); if (l.length < 2) { skills.end(); line = got.say; v = null; break; }
+          ear.held = true; for (const [who, x] of l) { R.tints = null; R.tint = SIDES[who]; R.gesture(who === 'crazy' ? 'wave' : 'shake'); const ok = await say(x, null, null, false, who === 'crazy' ? 1.5 : .8); if (n !== busy) { R.tint = null; return; } if (!ok) break; await wait(250); if (n !== busy) { R.tint = null; return; } }
+          R.tint = null; ear.held = false; skills.offer([]); line = 'So, who wins? Careful Max, or Crazy Max?'; v = undefined;
+          then = () => choices(['Careful Max', 'Crazy Max'].map((x, i) => [tr(x), () => { skills.end(); reply(tr(x), false, null, WINNER[i ? 'crazy' : 'careful']); }])); break;
+        }
+        const s = part(got.say); line = s.text; v = null; thought(line);
+        if (a.mode === 'elder') { if (!s.ways.length) { skills.end(); break; } skills.offer(s.ways); choices(s.ways.map((x) => [x, () => send(x)])); }
+        break;
+      }
       case 'look': more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); break;
       case 'verse': more(...a.source); break;
       case 'care': more('Find someone to talk to', 'https://findahelpline.com'); break;
@@ -262,6 +278,8 @@ export function initTalk(R) {
   }
   $('#copy').addEventListener('click', async () => { let ok = true; try { await navigator.clipboard.writeText($('#page').dataset.copy); } catch { ok = false; const r = document.createRange(); r.selectNodeContents($('#page div')); getSelection().removeAllRanges(); getSelection().addRange(r); } $('#copy').textContent = ok ? 'Copied' : 'Selected, now copy'; });
   $('#fold').addEventListener('click', () => page());
+  // Two or more ways on, as buttons. They can also be said.
+  function choices(l) { const box = $('#pick'); box.hidden = !l?.length; box.replaceChildren(...(l ?? []).map(([t, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', () => { busy++; voice.unlock(); voice.stop(); f(); }); return b; })); chat.classList.toggle('picking', !!l?.length); }
   let wanted = '';
   const spotify = (what, big) => { wanted = what; $('#sp').href = `https://open.spotify.com/search/${encodeURIComponent(label(what))}`; $('#sp').textContent = big ? 'Play on Spotify' : 'Open in Spotify'; $('#find').classList.toggle('big', !!big); links('sp', big && 'here'); $('#find').hidden = false; };
   $('#here').addEventListener('click', () => { busy++; voice.unlock(); voice.stop(); reply(wanted, false, null, { do: 'search', what: wanted, where: 'youtube' }); });

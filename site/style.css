@@ -114,3 +114,5 @@ footer{right:var(--pad);bottom:calc(var(--pad)*.55 + env(safe-area-inset-bottom)
 #page{margin:12px 0 4px}#page>div{max-height:min(42vh,430px);overflow:auto;overscroll-behavior:contain;padding:16px 18px;background:#0b0e15e8;border:1px solid #ffffff2e;border-radius:4px;font-size:16px;line-height:1.55;user-select:text;-webkit-user-select:text}
 #page p{white-space:pre-wrap}#page p+p,#page pre+p,#page p+pre{margin-top:12px}#page pre{overflow:auto;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#cfe6ff}#page .row{margin:10px 0 0;display:flex;gap:8px}
 #chat.paper #said{font-size:19px;min-height:0;line-height:1.3}#chat.paper #chips,#chat.paper .note{display:none}#chat.paper #ask{margin-top:12px}@media (max-aspect-ratio:9/10){#page>div{max-height:38vh;font-size:15px}}
+
+#pick{margin:14px 0 0}#pick button{border-color:var(--gold);text-align:left;font-weight:600}#chat.picking #chips{display:none}#chat.picking #ask{margin-top:4px}

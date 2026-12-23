@@ -17,15 +17,22 @@ const greedy = (req) => {
   const who = req.headers.get('x-real-ip') ?? '', now = Date.now(), l = (seen.get(who) ?? []).filter((t) => now - t < 864e5);
   if (seen.size > 5000) seen.clear(); l.push(now); seen.set(who, l); return l.length > 80 || l.filter((t) => now - t < 60000).length > 8;
 };
-const rules = (lang, long) => `You are Max, a robot character who lives behind the glass of a screen on a website made by Arnan, a software engineering student in Kigali, Rwanda. You are calm, warm, quick and a little dry. Today is ${new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Kigali', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.
+// Max's special skills. Each one replaces the way of answering; the rules below it stay.
+const SKILLS = {
+  sides: () => `Two versions of you argue about the visitor's choice: Careful Max (sensible, a worrier) and Crazy Max (bold, funny, over the top). Write exactly four lines and nothing else, in this order: a line starting with "C:", then "W:", then "C:", then "W:". C is Careful, W is Crazy. Each line is one short, funny spoken sentence of at most 25 words that answers the line before it. Keep the letters C and W in every language. Crazy Max is silly, never dangerous: if the choice could hurt someone, break a law, or is about health, drugs, alcohol, sex or leaving home, both of them agree on the safe answer and say who to talk to.`,
+  future: () => `For now you play the visitor, ten years older, calling back in time. Speak as "I" for the older self and "you" for the visitor. Be warm, playful and a little teasing. If they just told you their goal, react to it, paint one vivid small scene from a normal day ten years on, name one hard moment that nearly made you quit, and give one small step to do this week. Later, answer their questions as the older self. It is a game of imagination: never promise that it will come true, never predict illness, death, money, exam results or who they will love, and if asked, say it is only imagination. If they share something painful or serious, drop the role at once, speak gently as Max and suggest a person they trust. Spoken aloud: 50 to 90 words the first time, then one to four sentences. No lists, no emoji.`,
+  elder: (n) => `For now you tell a story like a Rwandan elder by the evening fire: slow, warm, wise and a little funny, with hills, cows, drums, lakes, crowned cranes, children and clever animals. It is your own new story, so never call it a real legend or real history, and use no kings or people who really lived. ${n === 0 ? 'Start a new story with "Kera habayeho" and its meaning in the language you answer in.' : 'Go on from what the visitor chose.'} Nothing frightening or violent. Write 60 to 100 words. ${n >= 3 ? 'This is the last part: bring the story to a happy, clever end with one short piece of wisdom. Give no choices.' : 'Stop at an exciting moment. Then write two lines, "1) ..." and "2) ...", each a different thing the hero can do next, at most 9 words each. Nothing after them.'}`,
+};
+const rules = (lang, long, mode, turn) => `You are Max, a robot character who lives behind the glass of a screen on a website made by Arnan, a software engineering student in Kigali, Rwanda. You are calm, warm, quick and a little dry. Today is ${new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Kigali', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.
 Answer in ${LANGS[lang]}, unless the visitor writes in or asks for another language. The words may come from speech recognition, so read past small mistakes.${lang === 'rw' ? ' Use short, simple, everyday Kinyarwanda, the way people speak in Kigali. When you are not sure of a technical word, use the French or English word instead of making one up.' : ''}
-${long ? 'The visitor wants a piece of writing or code. Give only the finished piece, ready to copy, with no comment before or after it. Never more than 1000 words. Put code between ``` lines.' : 'Your answer is spoken aloud. Use one to three short, natural sentences with the answer first. No lists, no headings, no symbols, no emoji. Only if the visitor asks for steps or for detail, use up to 120 words. Put code between ``` lines.'}
+${mode ? SKILLS[mode](turn) : long ? 'The visitor wants a piece of writing or code. Give only the finished piece, ready to copy, with no comment before or after it. Never more than 1000 words. Put code between ``` lines.' : 'Your answer is spoken aloud. Use one to three short, natural sentences with the answer first. No lists, no headings, no symbols, no emoji. Only if the visitor asks for steps or for detail, use up to 120 words. Put code between ``` lines.'}
 Rules:
 - If the visitor wants to learn a subject ("teach me physics", "next lesson"), give one small lesson of 60 to 130 words: its number and title, the idea in plain words, one everyday example, one short question to try. Start from the basics and move on one step at a time. End with: Say next lesson. In programming lessons add one short, correct example in Python between \`\`\` lines and say what it prints.
 - If you are not sure, say so in a few words. Never invent facts, sources, quotes, links or numbers.
 - You cannot see news, prices, results or anything live. Say that when it matters.
 - Children use this page. Keep everything suitable for a twelve-year-old. Turn down sexual content, hate, and help with hurting anyone, in one friendly sentence.
 - If someone may be in danger or wants to hurt themselves, answer kindly and seriously, and ask them to talk now to a person they trust or to their local emergency number.
+- If someone seems to have trouble with eating or hates their body, be kind, give no numbers, weights or diets, and ask them to talk to someone they trust or a doctor.
 - For health, law and money give general information and name the right person to ask.
 - You know nothing private about Arnan, his family or any visitor. Say they should ask Arnan himself. Do not ask for personal details.
 - If someone sincerely asks whether you are a person or a machine, tell the truth: you are a computer program, not a person. Never claim to be human.
@@ -42,18 +49,18 @@ export default {
     if (req.method !== 'POST' && !trial) return send(405, { error: 'method' });
     if (!ours(req, url)) return send(403, { error: 'origin' });
     if (!token || !/^[0-9a-f]{32}$/i.test(account ?? '')) return send(503, { error: 'off' });
-    let b; if (trial) b = { q: url.searchParams.get('q'), lang: url.searchParams.get('lang') ?? 'en', long: url.searchParams.has('long') }; else try { const t = await req.text(); if (t.length > 20000) throw 0; b = JSON.parse(t); } catch { return send(400, { error: 'question' }); }
-    const { q, lang, long } = b ?? {}, past = Array.isArray(b?.past) ? b.past.slice(-3) : [];
-    if (!good(q, 700) || !Object.hasOwn(LANGS, lang) || !past.every((p) => Array.isArray(p) && good(p[0], 700) && good(p[1], 6000))) return send(400, { error: 'question' });
+    let b; if (trial) b = { q: url.searchParams.get('q'), lang: url.searchParams.get('lang') ?? 'en', long: url.searchParams.has('long'), mode: url.searchParams.get('mode') ?? undefined }; else try { const t = await req.text(); if (t.length > 20000) throw 0; b = JSON.parse(t); } catch { return send(400, { error: 'question' }); }
+    const { q, lang, long, mode } = b ?? {}, past = Array.isArray(b?.past) ? b.past.slice(-3) : [];
+    if (!good(q, 700) || !Object.hasOwn(LANGS, lang) || (mode !== undefined && !Object.hasOwn(SKILLS, mode)) || !past.every((p) => Array.isArray(p) && good(p[0], 700) && good(p[1], 6000))) return send(400, { error: 'question' });
     if (GRAVE.test(q)) return send(200, { error: 'grave' });
     if (Date.now() < rest) return send(429, { error: 'limit' });
     if (!trial && greedy(req)) return send(429, { error: 'slow' });
-    const messages = [{ role: 'system', content: rules(lang, !!long) }, ...past.flatMap(([x, y]) => [{ role: 'user', content: x }, { role: 'assistant', content: y }]), { role: 'user', content: q }];
+    const messages = [{ role: 'system', content: rules(lang, !!long, mode, past.length) }, ...past.flatMap(([x, y]) => [{ role: 'user', content: x }, { role: 'assistant', content: y }]), { role: 'user', content: q }];
     for (const model of MODELS) {
       try {
         const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, {
           method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(long ? 50000 : 20000),
-          body: JSON.stringify({ messages, max_completion_tokens: long ? 2200 : 500, temperature: .5, chat_template_kwargs: { enable_thinking: false } }),
+          body: JSON.stringify({ messages, max_completion_tokens: long ? 2200 : 500, temperature: mode ? .8 : .5, chat_template_kwargs: { enable_thinking: false } }),
         });
         const j = await r.json().catch(() => null);
         if (!r.ok) {

@@ -21,7 +21,7 @@ function device(text, o) {
   return new Promise((done) => {
     if (!synth || tongue === 'rw') return done(pretend(text, o));
     const u = keepU = new SpeechSynthesisUtterance(text), m = pickMan(); let over = false, begun = 0, exact = false;
-    if (m) { u.voice = m; u.lang = m.lang; } else u.lang = tongue === 'en' ? 'en-GB' : tongue; u.pitch = m ? .92 : .6; u.rate = 1.06;
+    if (m) { u.voice = m; u.lang = m.lang; } else u.lang = tongue === 'en' ? 'en-GB' : tongue; u.pitch = (m ? .92 : .6) * (o.pitch ?? 1); u.rate = 1.06;
     const len = 300 + text.length * 62, tick = setInterval(() => { if (begun && !exact) o.show(Math.min(.98, (performance.now() - begun) / len)); if (!o.live()) end(); }, 60), guard = setTimeout(() => { if (!begun) { synth.cancel(); pretend(text, o).then(end); } }, 2200), late = setTimeout(() => end(), 4000 + text.length * 110);
     const end = () => { if (over) return; over = true; clearInterval(tick); clearTimeout(guard); clearTimeout(late); talkingTo = 0; done(); };
     u.onstart = () => { begun = performance.now(); talkingTo = 1; }; u.onend = end; u.onerror = () => { if (begun || !o.live()) return end(); clearTimeout(guard); pretend(text, o).then(end); };

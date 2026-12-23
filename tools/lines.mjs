@@ -10,7 +10,7 @@ import { NAMED } from '../src/colours.js';
 import { UNIT_LINES } from '../src/maths.js';
 import { QUIZ } from '../src/riddles.js';
 const en = [], add = (...a) => en.push(...a);
-for (const f of ['mind.js', 'talk.js', 'talkdata.js', 'riddles.js', 'maths.js', 'personal.js', 'rwanda.js', 'slang.js']) for (const row of fs.readFileSync(`src/${f}`, 'utf8').split('\n')) {
+for (const f of ['mind.js', 'talk.js', 'talkdata.js', 'riddles.js', 'maths.js', 'personal.js', 'skills.js', 'rwanda.js', 'slang.js']) for (const row of fs.readFileSync(`src/${f}`, 'utf8').split('\n')) {
   if (row.trim().startsWith('//')) continue;
   for (const [, , t] of row.matchAll(/(['"])((?:(?!\1)[^\\]|\\.)*?[.?!])\1/g)) if (/^[A-Z0-9]/.test(t) && !t.replace('{N}', '').includes('{') && t.length > 2) add(t.replaceAll("\\'", "'"));
 }
