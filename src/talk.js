@@ -29,12 +29,21 @@ export function initTalk(R) {
   const playing = () => tune.on, wait = (n) => new Promise((r) => setTimeout(r, n));
 
   /* ---------- speaking ---------- */
+  // Makes room for the whole answer before the first word, so the lines stay where they are while he speaks,
+  // and makes the letters smaller if it would not fit under the top of the page.
+  let whole = '';
+  function place(text = whole) {
+    whole = text; const now = said.textContent, s = said.style; s.fontSize = s.minHeight = ''; said.textContent = text;
+    const high = () => chat.offsetTop + heard.offsetTop < 78; let n = parseFloat(getComputedStyle(said).fontSize); while (n > 14 && high()) s.fontSize = `${n -= 1}px`;
+    s.minHeight = `${said.offsetHeight}px`; said.textContent = now;
+  }
+  addEventListener('resize', () => place());
   // Shows the words as they are said. v lists the recorded clips for answers that change every time.
   function say(text, v, own, quiet, pitch) {
     text = tr(text); v = v?.map(tr);
     const id = ++saying, words = text.split(' '), ends = []; let c = 0, shown = 0;
     for (const w of words) ends.push(c += w.length + 1);
-    voice.stop(); ear.pause(); said.textContent = ''; const wide = text.replace(/[\u4e00-\u9fff]/g, 'xx').length; said.className = wide > 200 ? 'longer' : wide > 100 ? 'long' : ''; $('#live').textContent = text; R.speaking = true; state();
+    voice.stop(); ear.pause(); said.textContent = ''; const wide = text.replace(/[\u4e00-\u9fff]/g, 'xx').length; said.className = wide > 200 ? 'longer' : wide > 100 ? 'long' : ''; $('#live').textContent = text; R.speaking = true; state(); place(text);
     const show = (f) => { if (id !== saying) return; const n = f >= 1 ? words.length : ends.findIndex((e) => e > f * c) + 1; if (n <= shown) return; said.textContent = words.slice(0, n).join(' '); sheet.line(said.textContent); while (shown < n) R.word(words[shown], shown++, words.length); };
     return voice.say(text, { v, own, pitch, muted: muted || quiet, show, live: () => id === saying }).then(() => {
       if (id !== saying) return false;
@@ -192,7 +201,7 @@ export function initTalk(R) {
     beat.stop();
     let line = a.say, v = a.v, then, quiet = false;
     const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); Array.isArray(s) ? tune.found(s) : tune.start(s); };
-    $('#chips').classList.toggle('all', a.do === 'help'); $('#find').hidden = true; $('#find').classList.remove('big'); links(); page(); choices();
+    $('#find').hidden = true; $('#find').classList.remove('big'); links(); page(); choices();
     switch (a.do) {
       case 'play': { begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; if (phone && a.where !== 'youtube') spotify(a.style ? `${a.style} music` : 'top hits'); break; }
       case 'next': if (playing()) { tune.next(); line = 'Next one.'; quiet = apple; ear.sleepy = true; } else line = 'Next what? Ask me to play something first.'; break;
@@ -267,6 +276,7 @@ export function initTalk(R) {
       case 'verse': more(...a.source); break;
       case 'care': more('Find someone to talk to', 'https://findahelpline.com'); break;
       case 'site': { const w = window.open(a.url, '_blank'); if (w) w.opener = null; more(`Open ${a.title}`, a.url); if (!w) { line = `${tr(line)} ${tr('Tap here to open it.')}`; v = [a.say, 'Tap here to open it.']; } break; }
+      case 'help': menu(); break;
       case 'status': [line, v] = await status(); break;
       case 'deaf': ear.stop(); break;
       case 'escape': ear.sleepy = true; then = () => { release(); show(false); R.escape(); }; break;
@@ -303,9 +313,11 @@ export function initTalk(R) {
   $('#copy').addEventListener('click', async () => { let ok = true; try { await navigator.clipboard.writeText($('#page').dataset.copy); } catch { ok = false; const r = document.createRange(); r.selectNodeContents($('#page div')); getSelection().removeAllRanges(); getSelection().addRange(r); } $('#copy').textContent = ok ? 'Copied' : 'Selected, now copy'; });
   $('#fold').addEventListener('click', () => page());
   // Two or more ways on, as buttons. They can also be said.
-  function choices(l) { const box = $('#pick'); box.hidden = !l?.length; box.replaceChildren(...(l ?? []).map(([t, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', () => { busy++; voice.unlock(); voice.stop(); f(); }); return b; })); chat.classList.toggle('picking', !!l?.length); }
-  // Everything he is good at, in one list.
-  $('#skills').addEventListener('click', () => { const l = language(); sheet.show(MENU.title[l], el('div.menu', MENU.list.map((m) => el('button', { onclick: () => { sheet.close(); send(m.say[l] ?? m.say.en); } }, el('b', m.name[l]), el('span', m.what[l]))))); });
+  function choices(l) { const box = $('#pick'); box.hidden = !l?.length; box.replaceChildren(...(l ?? []).map(([t, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', () => { busy++; voice.unlock(); voice.stop(); f(); }); return b; })); chat.classList.toggle('picking', !!l?.length);  if (whole) place(); }
+  // Everything he is good at, a few quick orders and the notes on privacy: behind one button, so the screen stays free for the words.
+  const chips = $('#chips'), notes = $('#privacy');
+  function menu() { const l = language(); notes.open = false; sheet.show(MENU.title[l], [el('div.menu', MENU.list.map((m) => el('button', { onclick: () => { sheet.close(); send(m.say[l] ?? m.say.en); } }, el('b', m.name[l]), el('span', m.what[l])))), chips, notes]); }
+  $('#menu').addEventListener('click', menu);
   initSheet(() => mic.click());
   let wanted = '';
   const spotify = (what, big) => { wanted = what; $('#sp').href = `https://open.spotify.com/search/${encodeURIComponent(label(what))}`; $('#sp').textContent = big ? 'Play on Spotify' : 'Open in Spotify'; $('#find').classList.toggle('big', !!big); links('sp', big && 'here'); $('#find').hidden = false; };
@@ -331,7 +343,7 @@ export function initTalk(R) {
   voice.tongue(language()); tongues();
   const send = (t) => { if (!t.trim()) return; busy++; voice.unlock(); voice.stop(); reply(t.trim()); };
   form.addEventListener('submit', (e) => { e.preventDefault(); const t = box.value; box.value = ''; send(t); });
-  $('#chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'skills') send(b.dataset.say || b.textContent); });
+  chips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; sheet.close(); if (b.dataset.say) send(b.dataset.say); });
   function ring() { if (R.speaking) return void setTimeout(ring, 400); timerEnd = 0; R.gesture('nod'); R.flash(); navigator.vibrate?.([200, 100, 200]); if (!R.open) show(true, true); if (careful && ear.rec) { said.textContent = $('#live').textContent = tr("Time's up."); } else say("Time's up."); }
 
   /* ---------- camera and flashlight ---------- */
@@ -393,7 +405,7 @@ export function initTalk(R) {
   let freed = false; world.load().then(() => { R.hurt = world.part; }); addEventListener('pagehide', () => world.leave());
   function show(v, silent) {
     if (R.open === v) return; R.open = v; document.documentElement.classList.toggle('talking', v); chat.inert = !v; open.setAttribute('aria-expanded', v);
-    if (v) { voice.load(); R.stage(); $('#find').hidden = true; $('#chips').classList.remove('all'); heard.textContent = ''; work.hidden = true; said.textContent = ''; state(); if (!silent) { try { voice.unlock(); } catch { /* no audio */ } greet(); if (!touch) box.focus({ preventScroll: true }); } }
+    if (v) { voice.load(); R.stage(); $('#find').hidden = true; heard.textContent = ''; work.hidden = true; said.textContent = ''; state(); if (!silent) { try { voice.unlock(); } catch { /* no audio */ } greet(); if (!touch) box.focus({ preventScroll: true }); } }
     else { sheet.close(); busy++; tune.stop(); beat.stop(); saying++; voice.stop(); R.speaking = false; ear.until = 0; ear.perked = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); if (ear.on) careful ? voice.hush(() => ear.open()) : ear.open(); state(); }
   }
   open.addEventListener('click', () => show(!R.open)); $('#shut').addEventListener('click', () => show(false));

@@ -62,7 +62,7 @@ On a computer the song plays at 60% while the microphone is on. When somebody sp
 
 ## Max's skills
 
-The gold "Max's skills" button lists them; all can be asked for by voice too.
+The small "Menu" button lists them, with quick orders and the privacy notes; all can be asked for by voice too. The talk screen itself stays clean (Arnan's rule): words, typing box, languages, microphone.
 
 | Skill | Where | What to know |
 | --- | --- | --- |
