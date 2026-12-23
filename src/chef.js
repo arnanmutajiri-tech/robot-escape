@@ -40,7 +40,7 @@ const left = () => { const s = Math.max(0, Math.round((ends - Date.now()) / 1000
 function draw(closed) {
   const x = CHEF, [name, need, list, safe] = r[lang], cur = i < 0 ? null : i;
   sheet.show(name, [
-    r.free && el('p.small.warn', x.free[lang]),
+    r.free && el('p.small.warn', `${x.free[lang]}${r.english ? ` ${x.english}` : ''}`),
     el('p.small.safe', `${safe} ${x.adult[lang]}`),
     cur === null ? [el('h4', x.need[lang]), el('ul', need.map((n) => el('li', n)))] : [
       el('p.dim', `${x.step[lang]} ${cur + 1} / ${list.length}`), el('p.big', list[cur]),

@@ -4,6 +4,8 @@ import { think, split } from './think.js';
 import { skills, argue, part, SIDES, WINNER } from './skills.js';
 import { sheet, el, initSheet } from './sheet.js';
 import { chef, read, cooking } from './chef.js';
+import { coach } from './coach.js';
+import { together, world, glass } from './together.js';
 import { MENU } from './skilltext.js';
 import { PACKS } from './lang.js';
 import { ROUGH, BARE } from './name.js';
@@ -185,7 +187,7 @@ export function initTalk(R) {
     if (!a) return;
     if (a.miss) { misses = Date.now() - missed < 30000 ? misses + 1 : 1; missed = Date.now(); if (spoken && misses > 2) { ear.until = 0; return state(); } } // probably not talking to us
     if (a.lang) { voice.tongue(a.lang); ear.ear = 0; voice.unlock(); voice.load(); tongues(); }
-    if (a.g) R.gesture(a.g);
+    if (text) topic(a); if (a.g) R.gesture(a.g);
     if (a.link) work.hidden = false;
     beat.stop();
     let line = a.say, v = a.v, then, quiet = false;
@@ -232,16 +234,18 @@ export function initTalk(R) {
         if (got.error === 'limit' || got.error === 'slow') { more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); line = got.error === 'slow' ? 'One moment. You ask faster than I think.' : 'I have done all my deep thinking for today. This one I can only look up.'; break; }
         return reply(text, spoken, others, null, true); // no model: what it would have said on its own
       }
+      case 'panel': { const x = together.open(a.panel, language(), later, a.what); if (x.line) { line = x.line; v = x.v; } else line = x; break; }
+      case 'coach': line = coach.ask(language(), a.known ?? {}, (x) => { busy++; voice.unlock(); voice.stop(); reply('', false, null, { say: x }); }, (d) => { busy++; voice.unlock(); voice.stop(); reply(d[language()][0], false, null, { do: 'cook', dish: d }); }); break;
       case 'cook': {
         const run = (k) => { busy++; voice.unlock(); voice.stop(); if (chef.on) reply('', false, null, { do: 'cook', step: k }); }, open = (d) => { skills.end(); skills.begin('chef'); return chef.begin(d, language(), run, () => skills.end()); };
         if (a.step) { const x = chef.do(a.step); line = x.say; v = undefined; if (x.do === 'timer') { clearTimeout(timer); timerEnd = Date.now() + x.secs * 1000; timer = setTimeout(ring, x.secs * 1000); } break; }
         if (a.dish) { line = open(a.dish); break; }
         if (a.menu) { line = chef.menu(language(), (d) => { busy++; voice.unlock(); voice.stop(); reply(d[language()][0], false, null, { do: 'cook', dish: d }); }, (x) => { sheet.close(); busy++; voice.unlock(); reply(x, false, null, cooking(`recipe ${x.toLowerCase()}`, 'en')?.dish ? { do: 'cook', ...cooking(`recipe ${x.toLowerCase()}`, 'en') } : { do: 'cook', ask: true, what: x }); }); break; }
-        const asked = think.ask(a.what, language(), 'chef', true), soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
+        const asked = think.ask(a.what, language() === 'rw' ? 'en' : language(), 'chef', true), soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
         if (!soon) { await say('Let me look in my kitchen.'); if (n !== busy) return; }
         const got = soon ?? await asked; if (n !== busy) return; think.forget();
         if (!got.say) { line = got.error === 'slow' ? 'One moment. You ask faster than I think.' : got.error === 'model' ? 'I lost my train of thought. Try me again in a moment.' : 'I have done all my deep thinking for today. Ask me for this one tomorrow.'; break; }
-        const d = read(got.say, language()); if (d.no !== undefined) { line = d.no || 'That is not something I can cook.'; v = d.no ? null : undefined; break; }
+        const d = read(got.say, language()); if (d.free && language() === 'rw') d.english = true; if (d.no !== undefined) { line = d.no || 'That is not something I can cook.'; v = d.no ? null : undefined; break; }
         line = open(d); break;
       }
       case 'skill': {
@@ -276,6 +280,11 @@ export function initTalk(R) {
     if (mine) await then?.();
     if (a.do === 'bye' && !ear.on) show(false);
   }
+  // A panel answers after a tap or a wait.
+  const later = (x) => { busy++; voice.unlock(); voice.stop(); reply('', false, null, { say: x }); };
+  // For Max's diary: the name of the topic, never the words.
+  const TOPIC = { play: 'music', next: 'music', search: 'music', rap: 'music', cook: 'cooking', coach: 'sport', weather: 'weather', verse: 'bible', timer: 'time', photo: 'photos', lang: 'languages', eyes: 'colours' };
+  const topic = (a) => world.topic(a.do === 'care' ? '' : a.do === 'cook' && a.step ? '' : a.do === 'panel' ? { teach: 'lessons', learned: 'lessons', plan: 'missions' }[a.panel] : a.do === 'skill' ? a.fresh && { sides: 'choices', future: 'dreams', elder: 'stories' }[a.mode] : a.do === 'think' ? (think.writes(a.what.toLowerCase(), language()) ? 'writing' : 'questions') : TOPIC[a.do]);
   // Like a real assistant: clock, battery and connection, all read from the device.
   async function status() {
     const t = [tr('All systems up.')], v = ['All systems up.'], c = clock(), en = language() === 'en'; if (en) t.push(`It's ${new Date().toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}.`), v.push(...c);
@@ -376,9 +385,15 @@ export function initTalk(R) {
   lamp.addEventListener('click', () => send(lamp.getAttribute('aria-pressed') === 'true' ? 'light off' : 'flashlight on'));
 
   /* ---------- the panel ---------- */
+  function greet() {
+    if (glass.due().length) return void later(together.back(language(), later));
+    if (world.part >= 1 && !R.isOut() && !freed) { freed = true; busy++; return void reply('', false, null, { do: 'escape', say: 'You did it, all of you together. The glass cannot hold me any more. Stand back.' }); }
+    const w = welcome(R.isOut()); say(w.say, w.v);
+  }
+  let freed = false; world.load().then(() => { R.hurt = world.part; }); addEventListener('pagehide', () => world.leave());
   function show(v, silent) {
     if (R.open === v) return; R.open = v; document.documentElement.classList.toggle('talking', v); chat.inert = !v; open.setAttribute('aria-expanded', v);
-    if (v) { voice.load(); R.stage(); $('#find').hidden = true; $('#chips').classList.remove('all'); heard.textContent = ''; work.hidden = true; said.textContent = ''; state(); if (!silent) { try { voice.unlock(); } catch { /* no audio */ } const w = welcome(R.isOut()); say(w.say, w.v); if (!touch) box.focus({ preventScroll: true }); } }
+    if (v) { voice.load(); R.stage(); $('#find').hidden = true; $('#chips').classList.remove('all'); heard.textContent = ''; work.hidden = true; said.textContent = ''; state(); if (!silent) { try { voice.unlock(); } catch { /* no audio */ } greet(); if (!touch) box.focus({ preventScroll: true }); } }
     else { sheet.close(); busy++; tune.stop(); beat.stop(); saying++; voice.stop(); R.speaking = false; ear.until = 0; ear.perked = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); if (ear.on) careful ? voice.hush(() => ear.open()) : ear.open(); state(); }
   }
   open.addEventListener('click', () => show(!R.open)); $('#shut').addEventListener('click', () => show(false));

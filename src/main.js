@@ -143,7 +143,7 @@ async function start() {
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); goTo(+b.dataset.go, 2); }));
   addEventListener('keydown', (e) => { if ((e.key === 'f' || e.key === 'F') && !e.target.closest?.('input') && !e.metaKey && !e.ctrlKey) document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.(); });
   // what the voice can make it do
-  const R = { open: false, speaking: false, listening: false, tint: null, tints: null, flood: false, seen: null, auto: false, act: null, pop: 0,
+  const R = { open: false, speaking: false, listening: false, tint: null, tints: null, flood: false, seen: null, auto: false, act: null, pop: 0, hurt: 0,
     gesture(k) { this.act = { k, at: now }; }, isOut: () => out, flash() { this.pop = 1; },
     knock() { this.gesture('bump'); }, perk() { perk = 1; blink = now + 2; },
     escape() { goTo(3, 1.4); setTimeout(() => { this.auto = true; }, calm ? 100 : 1500); }, lock() { goTo(0, 2); },
@@ -280,7 +280,7 @@ async function start() {
     // cracks and the moment it breaks
     if (Math.floor(charge * 7) > Math.floor(lastCharge * 7) && charge > .1) { shake = Math.max(shake, .55); sound.crack(.5 + charge * .5); if (!calm) spray(px, py + .5, 7, .7); }
     lastCharge = charge; shake *= Math.exp(-dt * 6);
-    glU.uCrack.value = Math.max(ss(.04, 1, charge) * .95, breakAt > 0 ? 1 : 0) + (kt > .3 && u < 2.75 ? .0 : 0);
+    glU.uCrack.value = Math.max(ss(.04, 1, charge) * .95, R.hurt * .6, breakAt > 0 ? 1 : 0) + (kt > .3 && u < 2.75 ? .0 : 0);
     glU.uShatter.value = breakAt; flash.value = calm ? 0 : R.pop * .5 + ss(0, .03, breakAt) * (1 - ss(.04, .3, breakAt)); afU.uFlash.value = flash.value * .5;
     afU.uOn.value = ss(.02, .35, breakAt); afU.uPar.value.set(cur.x * -.6, cur.y * -.6);
     glass.visible = breakAt < .995;
