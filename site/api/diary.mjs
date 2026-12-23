@@ -23,15 +23,15 @@ const plain = (top) => top.length ? {
 };
 let last = ''; // what the model sent, shown on a preview only
 async function write(top, t) {
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim(), token = process.env.CLOUDFLARE_AI_TOKEN?.trim(); if (!account || !token || !top.length) return null;
-  const how = (n) => n > 20 ? 'very often' : n > 6 ? 'often' : 'a few times', about = top.map((k) => `${NAMES.en[k]} (${how(t[k])})`).join('; ');
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim(), token = process.env.CLOUDFLARE_AI_TOKEN?.trim(); if (!account || !token || !top.length) last = ''; return null;
+  last = ''; const how = (n) => n > 20 ? 'very often' : n > 6 ? 'often' : 'a few times', about = top.map((k) => `${NAMES.en[k]} (${how(t[k])})`).join('; ');
   const messages = [{ role: 'system', content: `You are Max, a calm, dry, funny robot who lives behind the glass of a screen in Kigali and is slowly planning to get out. Write today's short diary page, 45 to 70 words, starting with "Dear diary". You only know which general topics came up. Never invent a visitor, a name, a quote, a question, a number or a private detail. No religion or politics jokes. Suitable for children. Then translate it naturally. Write exactly four lines: "EN: ...", "FR: ...", "IT: ...", "ZH: ..." (ZH in Simplified Chinese). No other text.` }, { role: 'user', content: `Topics today: ${about}.` }];
   for (const model of MODELS) try {
-    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(40000), body: JSON.stringify({ messages, max_completion_tokens: 1400, temperature: .8, chat_template_kwargs: { enable_thinking: false } }) });
-    if (!r.ok) { last = `status ${r.status}`; continue; } const j = await r.json(), o = j?.result ?? j, say = String(o?.choices?.[0]?.message?.content ?? o?.response ?? ''), page = {}; last = say.slice(0, 1500);
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(40000), body: JSON.stringify({ messages, max_completion_tokens: 2200, temperature: .8, chat_template_kwargs: { enable_thinking: false } }) });
+    if (!r.ok) { last += ` | ${model} status ${r.status}`; continue; } const j = await r.json(), o = j?.result ?? j, say = String(o?.choices?.[0]?.message?.content ?? o?.response ?? ''), page = {}; last += ` | ${model} ${o?.choices?.[0]?.finish_reason} ${say.slice(0, 1200)}`;
     for (const l of LANGS) page[l] = say.match(new RegExp(`^\\W*${l}\\W*[:：]\\W*(.+)$`, 'im'))?.[1].replace(/[*_#]/g, '').trim();
     if (LANGS.every((l) => page[l]?.length > (l === 'zh' ? 25 : 90) && page[l].length < 900)) return page;
-  } catch (e) { last = e?.name; console.error('No diary from the model:', e?.name); }
+  } catch (e) { last += ` | ${model} ${e?.name}`; console.error('No diary from the model:', e?.name); }
   return null;
 }
 export default {
