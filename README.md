@@ -78,7 +78,7 @@ Words about self-harm or trouble with eating are answered with care before any s
 
 A few small files in a private Vercel Blob store (`site/api/_store.mjs`).
 
-- **Approving lessons:** open https://robot-escape-git-review-arnan.vercel.app/api/review and sign in to Vercel. The page exists only on the `review` branch preview, never on the live site. After changing it, push `main` to `review` as well.
+- **Approving lessons:** open https://robot-escape-git-review-arnan.vercel.app/api/review and sign in to Vercel. The page exists only on the `review` branch preview, never on the live site. After changing it, merge `main` into `review` and push that branch too (an identical commit gets no preview of its own).
 - **The glass:** a lesson counts 10, a mission 1. At 500 (`GOAL`) Max gets out by himself.
 - **The diary:** `site/api/diary.mjs` runs once a day between 22:00 and 23:00 in Kigali. It only knows topic names and counts, never words or names.
 - **Cost:** none on Vercel's Hobby plan. About 2,000 writes a month are free, so at most 20 lessons a day are taken and small counts are saved in groups. Over the limit the store stops; the rest of the site keeps working.
