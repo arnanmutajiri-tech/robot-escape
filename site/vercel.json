@@ -5,6 +5,11 @@
   ],
   "buildCommand": "sh api/_voice/get.sh",
   "outputDirectory": ".",
+  "build": {
+    "env": {
+      "VERCEL_SUPPORT_LARGE_FUNCTIONS": "1"
+    }
+  },
   "functions": {
     "api/voice.py": {
       "maxDuration": 60,
