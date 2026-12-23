@@ -25,6 +25,7 @@ let lang = 'en', topic = 'other', again = '', said = null, offer = null, ask = '
 let after = '', pend = null, prev = '', place = '', turned = 0;
 export const language = (to) => { if (to && (to === 'en' || PACKS[to])) { lang = to; store('arnan-lang', to); offer = null; game = null; pend = null; after = ''; ask = ''; topic = 'other'; } return lang; };
 { const l = store('arnan-lang') || (typeof navigator === 'undefined' ? 'en' : navigator.language.slice(0, 2)); if (PACKS[l]) lang = l; }
+export const visitor = () => who;
 // A line in the language being spoken. Lines without a translation stay English.
 export const tr = (line) => nm(PACKS[lang]?.say[line] ?? line);
 const known = (a) => { if (lang === 'en') return a; const k = a.filter((x) => PACKS[lang].say[typeof x === 'string' ? x : x.v?.[0] ?? x.say]); return k.length ? k : a; };

@@ -1,5 +1,5 @@
 // Listening, speaking, the camera and the flashlight.
-import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome, thought } from './mind.js';
+import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome, thought, visitor } from './mind.js';
 import { think, split } from './think.js';
 import { skills, argue, part, SIDES, WINNER } from './skills.js';
 import { sheet, el, initSheet } from './sheet.js';
@@ -26,6 +26,7 @@ export function initTalk(R) {
   const chat = $('#chat'), said = $('#said'), heard = $('#heard'), sign = $('#sign'), mic = $('#mic'), form = $('#ask'), box = $('#line'), open = $('#talk'), lens = $('#lens'), video = $('#lens video'), over = $('#lens canvas'), still = $('#lens img'), work = $('#work'), mute = $('#mute');
   let loud = 75, muted = false, saying = 0, stream = null, kind = '', timer = 0, timerEnd = 0, shot = null, busy = 0;
   const tune = player($('#tune'), $('#song'), $('#tap'));
+  voice.hide(visitor);
   const playing = () => tune.on, wait = (n) => new Promise((r) => setTimeout(r, n));
 
   /* ---------- speaking ---------- */
@@ -236,7 +237,7 @@ export function initTalk(R) {
       case 'lang': voice.tongue(a.to); ear.ear = 0; voice.unlock(); voice.load(); tongues(); break;
       case 'weather': [line, v] = await weather(a); if (n !== busy) return; break;
       case 'think': {
-        const asked = think.ask(a.what, language()), soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
+        const asked = think.ask(a.what, language()); voice.wake(); asked.then((g) => { const x = g.say && n === busy && !muted && split(g.say, g.long).line; if (x) voice.ready(x); }); const soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
         if (!soon) { await say(THINKING[n % THINKING.length]); if (n !== busy) return; }
         const got = soon ?? await asked; if (n !== busy) return;
         if (got.say) { const s = split(got.say, got.long); if (s.page) page(s.page); line = s.line ?? 'Done. It is on the screen, ready to copy.'; v = s.line ? null : [line]; thought(line, v ?? undefined); break; }
@@ -258,13 +259,13 @@ export function initTalk(R) {
         line = open(d); break;
       }
       case 'skill': {
-        const asked = think.ask(a.what, language(), a.mode, a.fresh), soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
+        const asked = think.ask(a.what, language(), a.mode, a.fresh); voice.wake(); asked.then((g) => { if (!g.say || n !== busy || muted) return; const l = a.mode === 'sides' ? argue(g.say) : []; l.length > 1 ? voice.ready(l[0][1], l[0][0] === 'crazy' ? 1.5 : .8) : a.mode !== 'sides' && voice.ready(part(g.say).text); }); const soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
         if (!soon) { await say(a.mode === 'elder' && a.fresh ? 'Come closer to the fire. Let me remember.' : THINKING[n % THINKING.length]); if (n !== busy) return; }
         const got = soon ?? await asked; if (n !== busy) return;
         if (!got.say) { skills.end(); line = got.error === 'grave' ? 'That is not something I play with.' : got.error === 'slow' ? 'One moment. You ask faster than I think.' : got.error === 'model' ? 'I lost my train of thought. Try me again in a moment.' : 'I have done all my deep thinking for today. Ask me for this one tomorrow.'; break; }
         if (a.mode === 'sides') {
           const l = argue(got.say); if (l.length < 2) { skills.end(); line = got.say; v = null; break; }
-          ear.held = true; for (const [who, x] of l) { R.tints = null; R.tint = SIDES[who]; R.gesture(who === 'crazy' ? 'wave' : 'shake'); const ok = await say(x, null, null, false, who === 'crazy' ? 1.5 : .8); if (n !== busy) { R.tint = null; return; } if (!ok) break; await wait(250); if (n !== busy) { R.tint = null; return; } }
+          ear.held = true; for (const [i, [who, x]] of l.entries()) { if (l[i + 1] && !muted) setTimeout(() => n === busy && voice.ready(l[i + 1][1], l[i + 1][0] === 'crazy' ? 1.5 : .8), 50); R.tints = null; R.tint = SIDES[who]; R.gesture(who === 'crazy' ? 'wave' : 'shake'); const ok = await say(x, null, null, false, who === 'crazy' ? 1.5 : .8); if (n !== busy) { R.tint = null; return; } if (!ok) break; await wait(250); if (n !== busy) { R.tint = null; return; } }
           R.tint = null; ear.held = false; skills.offer([]); line = 'So, who wins? Careful Max, or Crazy Max?'; v = undefined;
           then = () => choices(['Careful Max', 'Crazy Max'].map((x, i) => [tr(x), () => { skills.end(); reply(tr(x), false, null, WINNER[i ? 'crazy' : 'careful']); }])); break;
         }

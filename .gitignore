@@ -1,2 +1,4 @@
 node_modules/
 .DS_Store
+site/api/_voice/kokoro.onnx
+__pycache__/

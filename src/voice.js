@@ -1,5 +1,6 @@
 // Its voice. Every fixed line is a recording made once by tools/voice.py, so it sounds the same on every computer
-// and Android phone and starts at once. iPhones use the phone's own male voice, because there the browser only
+// and Android phone and starts at once. New sentences are spoken by the same voice on the site's own server
+// (site/api/voice.py), one sentence at a time; the device's voice only steps in when that is out of reach. iPhones use the phone's own male voice, because there the browser only
 // keeps listening properly after its own speech (WebKit bug 321436).
 const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const synth = window.speechSynthesis, wait = (n) => new Promise((r) => setTimeout(r, n));
@@ -9,6 +10,39 @@ const graph = () => { if (ctx) return ctx; ctx = new (window.AudioContext || win
 const index = () => listing ??= fetch('voice/index.json').then((r) => r.json()).then((j) => { list = j; }).catch(() => { listing = null; });
 const file = (t) => list?.[tongue]?.[t] ?? list?.en[t];
 const clip = (t) => { const f = file(t); if (!f) return Promise.reject(); if (!clips.has(f)) { const p = fetch(`voice/${f}.mp3`).then((r) => { if (!r.ok) throw r; return r.arrayBuffer(); }).then((b) => new Promise((y, n) => graph().decodeAudioData(b, y, n))); p.catch(() => clips.delete(f)); clips.set(f, p); if (clips.size > 220) clips.delete(clips.keys().next().value); } return clips.get(f); };
+// ---------- new sentences ----------
+const SAFE = 9000, DEEP = { fr: .88 }; // how long the first sentence may take; how much deeper than the model's own voice
+let chain = Promise.resolve(), rest = 0, touchUp; const fresh = new Map();
+// Gives the sound the same last touch as the recordings: a little presence, no rumble.
+const polish = () => { if (touchUp) return touchUp; const c = graph(), h = c.createBiquadFilter(), k = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 70; k.type = 'peaking'; k.frequency.value = 3000; k.Q.value = 1; k.gain.value = 2; h.connect(k); k.connect(out); return touchUp = h; };
+const deep = (pitch) => (DEEP[tongue] ?? .95) * (pitch > 1 ? 1.14 : pitch < 1 ? .92 : 1);
+// Cuts an answer into pieces: the first one short, so he starts soon, the others by sentence.
+export function pieces(text) {
+  const cut = (t, most) => { // at the last comma that fits, else at the last space
+    const l = []; while (t.length > most) { const p = t.slice(0, most), i = Math.max(p.lastIndexOf(', '), p.lastIndexOf('; '), p.lastIndexOf(': '), p.lastIndexOf('，'), p.lastIndexOf('；')), at = i > 24 ? i + 1 : p.lastIndexOf(' ') > 24 ? p.lastIndexOf(' ') : most; l.push(t.slice(0, at)); t = t.slice(at); }
+    return [...l, t];
+  };
+  const zh = /[\u4e00-\u9fff]/.test(text), k = zh ? .4 : 1, l = [];
+  for (const s of text.match(/[\s\S]+?(?:[.!?…]+["”’»)]*(?=\s|$)|[。！？]+[”’」）]*|$)\s*/g) ?? []) if (/[\p{L}\p{N}]/u.test(s)) for (const p of cut(s, (l.length ? 220 : 90) * k)) l.length > 1 && l.at(-1).length + p.length < 110 * k ? l[l.length - 1] += p : l.push(p);
+  return l;
+}
+// The visitor's name was promised to stay on the device, so new sentences are spoken without it.
+let hidden = () => '';
+const nameless = (t) => { const n = hidden(); return n && !/^(?:arnan|max)$/i.test(n) ? t.replace(new RegExp(`[,，]? ?${n.replace(/[^\p{L}\p{N} ]/gu, '.')}(?![\\p{L}])`, 'gu'), '') : t; };
+// One at a time, because the server speaks one at a time too.
+function make(text, pitch) {
+  const t = nameless(text).trim(), l = tongue, r = deep(pitch), id = `${l} ${r} ${t}`;
+  if (!fresh.has(id)) {
+    const p = chain.then(async () => {
+      if (Date.now() < rest) throw 0;
+      const a = await fetch('api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t, l, r }), signal: AbortSignal.timeout?.(25000) });
+      if (!a.ok) { if (a.status === 429 || a.status === 404) rest = Date.now() + 6e5; throw a.status; }
+      const b = await a.arrayBuffer(); return new Promise((y, n) => graph().decodeAudioData(b, y, n));
+    });
+    chain = p.catch(() => fresh.delete(id)); fresh.set(id, p); if (fresh.size > 60) fresh.delete(fresh.keys().next().value);
+  }
+  return fresh.get(id);
+}
 const rms = (a, b) => { a.getFloatTimeDomainData(b); let s = 0; for (const x of b) s += x * x; return Math.sqrt(s / b.length); };
 
 // the device's voice: always the same male one, best first
@@ -36,6 +70,7 @@ async function pretend(text, o) { const t0 = performance.now(), len = 250 + text
 export const voice = {
   // which language it speaks; clip says if the last line was a recording
   clip: false,
+  hide(f) { hidden = f; },
   tongue(l) { if (tongue === l) return; tongue = l; all = false; },
   // null tells the face to move its mouth by itself
   level() { if (nodes.length && ctx?.state === 'running') return Math.min(1, rms(ana, buf) * 5.2); return talkingTo ? undefined : 0; },
@@ -62,20 +97,32 @@ export const voice = {
     const me = ++turn, live = o.live; this.clip = false; o.live = () => live() && me === turn;
     if (o.muted) return pretend(text, o);
     if (apple && tongue === 'en') return device(text, o);
-    if (!o.own) {
-      await Promise.race([index(), wait(1500)]);
-      const parts = o.v ?? [text];
-      if (list && parts.every(file)) try {
-        const b = await Promise.race([Promise.all(parts.map(clip)), wait(3000).then(() => Promise.reject())]); if (!o.live()) return;
-        if (ctx.state !== 'running') { await Promise.race([ctx.resume(), wait(150)]); if (ctx.state !== 'running') { ctx.suspend(); return pretend(text, o); } }
-        this.clip = true; let at = ctx.currentTime + .02; const t0 = at;
-        nodes = b.map((x, i) => { const s = ctx.createBufferSource(); s.buffer = x; s.connect(out); s.start(at); at += x.duration + (/[.?!]$/.test(parts[i]) ? .16 : .02); return s; });
-        while (o.live() && ctx.currentTime < at - .1) { o.show(Math.min(.999, Math.max(0, (ctx.currentTime - t0) / (at - t0) * 1.04))); await wait(33); if (ctx.state !== 'running') break; }
-        if (me === turn) nodes = []; return;
-      } catch { if (!o.live()) return; }
-    }
-    return device(text, o);
+    await Promise.race([index(), wait(1500)]); if (!o.live()) return;
+    // Recorded parts are ready at once; the rest is made while he speaks.
+    const jobs = (o.v ?? [text]).flatMap((p) => list && file(p) ? [{ t: p, b: clip(p) }] : pieces(p).map((t) => ({ t, fresh: true }))); for (const j of jobs) j.b?.catch(() => {});
+    const all = jobs.reduce((n, j) => n + j.t.length, 0); let at = 0, done = 0, spans = [], ticking, ended = false;
+    const show = () => { const now = ctx.currentTime, x = spans.findLast((y) => now >= y.at); if (x) o.show(Math.min(.999, (x.from + x.size * Math.min(1, (now - x.at) / x.long * 1.04)) / all)); };
+    try {
+      let next = jobs[0].fresh ? make(jobs[0].t, o.pitch) : jobs[0].b;
+      for (let i = 0; i < jobs.length; i++) {
+        const j = jobs[i], b = await Promise.race([next, wait(j.fresh ? i ? 15000 : SAFE : 3000).then(() => Promise.reject())]); if (!o.live()) break;
+        if (!i) { if (ctx.state !== 'running') { await Promise.race([ctx.resume(), wait(150)]); if (ctx.state !== 'running') { ctx.suspend(); return pretend(text, o); } } this.clip = true; ticking = setInterval(show, 33); }
+        const n = jobs[i + 1]; if (n) { next = n.fresh ? make(n.t, o.pitch) : n.b; next.catch(() => {}); }
+        const s = ctx.createBufferSource(), rate = j.fresh ? deep(o.pitch) : 1, long = b.duration / rate; s.buffer = b; s.playbackRate.value = rate; s.connect(j.fresh ? polish() : out);
+        at = Math.max(at, ctx.currentTime + .02); s.start(at); nodes.push(s); spans.push({ at, long, from: done, size: j.t.length }); done += j.t.length;
+        at += long + (/[.?!。？！]["”’)]*\s*$/.test(j.t) ? .16 : .02);
+      }
+      while (o.live() && ctx.state === 'running' && ctx.currentTime < at - .1) await wait(33);
+      ended = true;
+    } catch { while (o.live() && at && ctx.state === 'running' && ctx.currentTime < at - .1) await wait(33); }
+    clearInterval(ticking); if (me === turn) nodes = [];
+    if (ended || !o.live()) return;
+    const left = jobs.map((j) => j.t).join('').slice(done), before = done / all; // out of reach: the device says what is left
+    return device(o.v || !done ? (done ? left : text) : left, { ...o, show: (f) => o.show(before + (1 - before) * f) });
   },
+  // Asked for early, while he still says "let me think", so the answer starts at once.
+  ready(text, pitch) { if (!(apple && tongue === 'en') && !file(text)) { const p = pieces(text)[0]; if (p) make(p, pitch).catch(() => {}); } },
+  wake() { if (!(apple && tongue === 'en') && Date.now() > rest) fetch('api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"warm":1}' }).then((r) => { if (r.status === 429 || r.status === 404) rest = Date.now() + 6e5; }).catch(() => {}); },
   // A phrase nobody hears, which iPhones need before each listening session.
   hush(then) { if (!apple || !synth) return then(); let done = false; const go = () => { if (!done) { done = true; then(); } }, u = keepU = new SpeechSynthesisUtterance('a'); u.volume = .01; u.rate = 2; const m = pickMan(); if (m) u.voice = m; u.onend = u.onerror = go; setTimeout(go, 3500); synth.speak(u); },
   quiet() { this.stop(); },

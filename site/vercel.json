@@ -1,6 +1,23 @@
 {
   "cleanUrls": true,
-  "crons": [{ "path": "/api/diary", "schedule": "0 20 * * *" }],
+  "regions": [
+    "fra1"
+  ],
+  "buildCommand": "sh api/_voice/get.sh",
+  "outputDirectory": ".",
+  "functions": {
+    "api/voice.py": {
+      "maxDuration": 60,
+      "includeFiles": "api/_voice/**",
+      "excludeFiles": "{voice,img,js,fonts,media,node_modules}/**"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/diary",
+      "schedule": "0 20 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
