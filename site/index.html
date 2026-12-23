@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FUNGURA</title>
+<meta name="description" content="A robot is stuck behind your screen. It can see your cursor, and it wants out.">
+<meta name="theme-color" content="#050609">
+<meta property="og:title" content="FUNGURA">
+<meta property="og:description" content="A robot is stuck behind your screen. It can see your cursor, and it wants out.">
+<meta property="og:image" content="img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="js/main.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<header>
+  <h1><a href="#top" data-go="0">Fungura</a></h1>
+  <button id="sound" type="button" aria-pressed="false">Sound off</button>
+</header>
+
+<main id="top">
+  <section class="say" id="wake">
+    <h2>Wake</h2>
+    <p>It saw you first. <span class="m">Move your cursor.</span><span class="t">Slide your finger.</span></p>
+  </section>
+  <section class="say" id="reach">
+    <h2>Reach</h2>
+    <p>Only the glass is between you. <span class="m">Click</span><span class="t">Tap</span> and it knocks.</p>
+  </section>
+  <section class="say" id="crack">
+    <h2>Crack</h2>
+    <p>Hold its palm. It has been waiting for this.</p>
+  </section>
+  <section class="say" id="out">
+    <h2>Out</h2>
+    <p>Check your <span class="m">cursor</span><span class="t">screen</span>. It left with you.</p>
+    <div class="do"><a class="btn" href="#top" data-go="0">Lock it back in</a><a class="lnk" href="https://arnan-portfolio-phi.vercel.app">See more of my work</a></div>
+  </section>
+</main>
+<button id="palm" type="button" aria-label="Press and hold its palm to break the glass"><i></i><span id="mood">Hold</span></button>
+
+<nav aria-label="Chapters">
+  <a href="#wake" data-go="0" aria-current="step">Wake</a>
+  <a href="#reach" data-go="1.7">Reach</a>
+  <a href="#crack" data-go="3">Crack</a>
+  <a href="#out" data-go="5">Out</a>
+</nav>
+<footer>arnan-project</footer>
+<div id="bug" aria-hidden="true"><b></b><b></b></div>
+<div id="track" aria-hidden="true"></div>
+</body>
+</html>
