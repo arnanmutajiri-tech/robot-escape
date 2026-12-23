@@ -40,11 +40,13 @@ export const voice = {
   // null tells the face to move its mouth by itself
   level() { if (nodes.length && ctx?.state === 'running') return Math.min(1, rms(ana, buf) * 5.2); return talkingTo ? undefined : 0; },
   mic() { return ears ? Math.min(1, rms(ears, ebuf) * 9) : 0; },
+  // The microphone with this page's own music taken out, if the browser can do that.
+  get track() { const t = ears && stream?.getAudioTracks()[0]; return t?.readyState === 'live' && t.getSettings?.().echoCancellation ? t : null; },
   unlock() { if (!apple || tongue !== 'en') graph().resume?.(); else if (ctx) ctx.resume(); },
   // Opens the microphone for the ring. It also lets a returning visitor hear the first answer without a tap.
   async hear(brief) {
     if (stream || !navigator.mediaDevices?.getUserMedia) return;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { return; }
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: { ideal: 'all' }, noiseSuppression: true, autoGainControl: true } }); } catch { return; }
     const c = graph(); await Promise.race([c.resume(), wait(400)]); if (brief || !stream) return;
     ears = c.createAnalyser(); ears.fftSize = 512; ebuf = new Float32Array(512); c.createMediaStreamSource(stream).connect(ears);
   },

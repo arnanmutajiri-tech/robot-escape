@@ -34,6 +34,8 @@ A "Mic on" sign shows whenever it can hear, with a button to turn it off.
 | "bet", "no cap", "that's fire", "I'm cooked" | it understands slang and answers in kind |
 | "a Bible verse for today" | one verse a day, word for word from a published translation; "another one" turns to the next |
 | "riddle", "quiz", "rock paper scissors" | games (English; riddles also in French). "Why was I wrong?", "give me a hint", "what was the answer" and "that's what I said" work during and after them |
+| "why did Arnan lock you in?", "I have the key" | he loves him too much to complain; "Aight, bet." |
+| "who are Arnan's sisters?", "who are my parents?" | confidential, ask Arnan himself. Never put names or details in the code (`src/personal.js`) |
 | "make your eyes teal", "light blue eyes", "rainbow eyes", "eyes #ff00aa" | any colour, in all five languages; two colours take turns |
 | "open" | it breaks the glass (and "go back inside" to undo it) |
 | "flashlight on / off", "take a photo with me" | the phone's lamp, or its own eyes; the front camera |
@@ -54,7 +56,10 @@ There is no AI service behind it: the answers are rules in `src/`. Speech recogn
 
 Max waits until the visitor has stopped, then answers the whole sentence. The wait starts again with every new word: about a third of a second after a short order like "stop", 1 second after a full sentence, 1.5 seconds when more may follow, and 3 seconds when it stops in the middle ("can you tell me"). The times are in `ear.take` in `src/talk.js`, the rules in `ready` in `src/mind.js`. iPhones end a listening session by themselves, so there Max opens one more session when the sentence sounds unfinished. "Hi Max, how are you? Tell me a joke" gets an answer to both parts.
 
-### Songs outside the list
+#### Over music
+On a computer the song plays at 60% while the microphone is on. When somebody speaks up it drops to 14% at once, and to 8% after the name. Chrome 135 or newer listens to a microphone with the page's own music taken out (`voice.track`); if that fails, the ordinary microphone is used. A rough version of the name ("mac", "marks") counts while a song plays, and a clear "stop the music", "next song" or "volume down" works without the name. Music from other speakers in the room cannot be removed or turned down. iPhones cannot listen while a song plays.
+
+## Songs outside the list
 
 `site/api/song.mjs` is a small Vercel function that asks YouTube's official search (YouTube Data API v3).
 

@@ -15,3 +15,8 @@ const zh = "(?:嘿|喂|嗨|你好)?[，, ]*(?:[麦马迈]克[斯思]|(?<=[嘿喂
 export const WAKE = new RegExp(`(?:^|[^\\p{L}])(?:${firm}[, ]+(?:${loose}|${fullLoose})|${hey}[, ]+(?:${strong}|${full})|${strong}|${full})(?![\\p{L}])|^${first}(?![\\p{L}])|${zh}`, 'giu');
 export const CALLED = new RegExp(`(?:^|(?<=[^\\p{L}]))(?:${strong}|${full}|${fullLoose.replace('|ana|anna|honou?r', '')}|^${first}|(?:or|a) (?:nan|nun))(?![\\p{L}])|${zh}`, 'iu');
 export const HEYLOOSE = new RegExp(`^${firm}[, ]+(?:${loose})(?![\\p{L}])`, 'iu');
+// Over music only a rough version of the name comes through, often as a phrase of its own: "mac", "marks", "macs stop the music".
+const orders = "stop|pause|next|skip|play|turn|louder|quieter|lower|volume|change|what|can you|could you|tell|make|open|who|how";
+export const ROUGH = new RegExp(`^(?:${firm}[, ]+)?(?:${strong}|${loose.replace('|ps|t|ts|tt|tch', '').replace('|ss?|', '|ss|')}|${full})(?:[, ]+(?=(?:${orders})(?![\\p{L}]))|$)`, 'iu');
+// Clear enough without the name, when that is all that was said while a song plays.
+export const BARE = /^(?:please )?(?:(?:stop|pause|turn off|switch off) (?:the |this )?(?:music|song)|(?:play )?(?:the )?next song|(?:skip|change) (?:this|the) (?:song|music)|(?:turn|lower) (?:down )?the (?:volume|music)(?: down)?|volume (?:down|up)|arr[eê]te la musique|(?:chanson|musique) suivante|hagarika umuziki|ferma la musica|spegni la musica|关掉音乐|停止音乐|下一首)(?: please)?$/i;

@@ -9,7 +9,7 @@ import { CAPITALS } from '../src/talkdata.js';
 import { NAMED } from '../src/colours.js';
 import { QUIZ } from '../src/riddles.js';
 const en = [], add = (...a) => en.push(...a);
-for (const f of ['mind.js', 'talk.js', 'talkdata.js', 'riddles.js', 'rwanda.js', 'slang.js']) for (const row of fs.readFileSync(`src/${f}`, 'utf8').split('\n')) {
+for (const f of ['mind.js', 'talk.js', 'talkdata.js', 'riddles.js', 'personal.js', 'rwanda.js', 'slang.js']) for (const row of fs.readFileSync(`src/${f}`, 'utf8').split('\n')) {
   if (row.trim().startsWith('//')) continue;
   for (const [, , t] of row.matchAll(/(['"])((?:(?!\1)[^\\]|\\.)*?[.?!])\1/g)) if (/^[A-Z0-9]/.test(t) && !t.replace('{N}', '').includes('{') && t.length > 2) add(t.replaceAll("\\'", "'"));
 }

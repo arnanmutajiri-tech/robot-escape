@@ -8,6 +8,7 @@ import { EVERYDAY, FEEL, OPEN, OPENERS, BACK, OPEN_END, QUICK } from './everyday
 import { SLANG, plain } from './slang.js';
 import { RIDDLES, QUIZ, RIGHT, WRONG } from './riddles.js';
 import { colourOf, NAMED } from './colours.js';
+import { personal, LOCKED } from './personal.js';
 import { BIBLES, VERSES } from './verses.js';
 import { SUBJECTS, WISHES, IT, subjects, order, either } from './sense.js';
 export { NAME, CALLED, WAKE };
@@ -276,7 +277,8 @@ const RULES = [
 const clean = (raw) => {
   const called = CALLED.test(raw) || HEYLOOSE.test(raw);
   let t = raw.toLowerCase().replace(/[’`]/g, "'").replace(/[?!,;"。，？！、¿¡]/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/you ?tube\b/g, 'youtube').replace(/\bspot ?if(y|i|ie)\b/g, 'spotify').replace(/\s+/g, ' ').trim();
-  if (called && !/\b(who|who'?s|is|about|a|the|does|by|to|was|with|un|uno|uri|ndi|sei|ni|tu es) (arnan|robot|max)$|是(一个|个)?机器人/.test(t)) { t = HEYLOOSE.test(t) ? t.replace(HEYLOOSE, ' ') : t.replace(CALLED, ' ').replace(/^\s*(hey|ok|okay|hi|hello|yo|hé|eh|ehi)\s+/, ' '); t = t.replace(/\s+/g, ' ').trim(); if (/^(hey|ok|okay|hi|hello|yo|hé|eh|ehi|嘿|喂)$/.test(t)) t = ''; }
+  const own = t.replace(/^(?:(?:hey|ok|okay|hi|hello|yo)\s+)?max+\s+/, ''); if (called && /arnan|阿尔?[南兰难]/.test(own) && personal(lang === 'en' ? own : flat(own), lang)) t = own; // his name, not a call
+  else if (called && !/\b(who|who'?s|is|about|a|the|does|by|to|was|with|un|uno|uri|ndi|sei|ni|tu es) (arnan|robot|max)$|是(一个|个)?机器人/.test(t)) { t = HEYLOOSE.test(t) ? t.replace(HEYLOOSE, ' ') : t.replace(CALLED, ' ').replace(/^\s*(hey|ok|okay|hi|hello|yo|hé|eh|ehi)\s+/, ' '); t = t.replace(/\s+/g, ' ').trim(); if (/^(hey|ok|okay|hi|hello|yo|hé|eh|ehi|嘿|喂)$/.test(t)) t = ''; }
   return [lang === 'en' ? plain(t) : t, called];
 };
 /* ---------- common sense ---------- */
@@ -325,6 +327,8 @@ function sense(t, c, dry) {
   for (const [re, f] of WISHES) if (re.test(x)) return direct(f(x), c, dry);
   return null;
 }
+// Why it is locked in, who has the key, and the family. Once it is out of the glass, the key is not needed any more.
+const about = (t, l, c) => { const r = personal(t, l); return !r ? null : c?.out && r.offer ? { soft: true, say: 'I am out already. Check your cursor.' } : c?.out && r.say === LOCKED ? { say: 'He did, and look at me now. No hard feelings.' } : r; };
 // "Make your eyes teal": any colour, in any of the languages.
 function eyes(t) {
   if (lang === 'en' && /^(?!what|which|do|does|is|are)(?=.*\b(?:random|another|any|different|new|surprise)\b).*\b(?:colou?r|eyes)\b/.test(t) && !colourOf(t)) t = pick('eyes', Object.keys(NAMED).filter((x) => !/black|grey/.test(x)));
@@ -381,6 +385,7 @@ function look(t, c, dry) {
     if (/^(please )?(open|go to|go on|start|launch|play)( on| from)? (youtube|spotify)( music)?$/.test(t)) return dry || back('Which artist?', { slot: 'artist' });
   }
   t = t.replace(/\b(an? hour and a half)\b/, '90 minutes').replace(/\bhalf an? hour\b/, '30 minutes').replace(/\ba (couple|few) (of )?minutes\b/, '3 minutes').replace(/(timer|alarm)( for)? (\d+)$/, '$1 for $3 minutes');
+  { const r = about(t, 'en', c); if (r) return dry || r; }
   { const r = eyes(t); if (r) return dry || r; }
   { const r = everyday(t, c, dry); if (r) return dry || solemn(r, t); }
   { const r = sense(t, c ?? {}, dry); if (r) return dry || solemn(r, t); }
@@ -414,6 +419,7 @@ function route(t, c) {
   if (game) { const p = PACKS[lang], g = p?.game?.(flat(t)) ?? t, f = g === flat(t) && !(game.r && fits(game.r, t)) && !asksWhy(t) && p?.find(t); const r = f && !/^(okay|yes|no|wow|haha|another)/.test(f) ? null : play(g); if (r) return r; game = null; }
   if (ask === 'name') { ask = ''; const m = t.match(/^(?:i'?m|i am|it'?s|this is|je suis|moi c'est|je m'appelle|nitwa|ndi|sono|mi chiamo|我是|我叫)?\s*([a-zà-ÿ'\u4e00-\u9fff-]{2,20})(?: [a-zà-ÿ'-]{2,20})?$/); if (m && !direct(t, c, true) && !PACKS[lang]?.find(t)) return callYou(m[1]); }
   const p = PACKS[lang]; if (!p) return direct(t, c);
+  { const r = about(flat(t), lang, c); if (r) return r; }
   { const r = eyes(t); if (r) return r; }
   if (fine(t)) return { soft: true, say: OPEN.same[0] };
   if (ask === 'mood' && /^(ca va( bien)?|tutto bene|ni amahoro)$/.test(flat(t))) return direct('i feel good', c);
@@ -421,11 +427,11 @@ function route(t, c) {
 }
 function finish(r, t, c) {
   if (!r.soft && !/^(riddle|quiz|lesson)$/.test(r.k ?? '') && !game) quizzed = null;
-  bored = 0; ask = r.mood ? 'mood' : ask === 'mood' ? '' : ask; after = /[?？]$/.test(r.say ?? '') ? r.then ?? '' : '';
+  bored = 0; ask = r.mood ? 'mood' : ask === 'mood' ? '' : ask; after = /[?？]$/.test(r.say ?? '') ? r.then ?? '' : ''; const wish = r.offer;
   if (r.do === 'go') { const o = offer; offer = null; return finish(direct(o, c) ?? { soft: true, say: 'I am here.' }, o, c); }
   if (r.do === 'redo') return finish(direct(again, c) ?? { soft: true, say: T.AGAIN }, again, c);
   if (!r.soft) { offer = null; if (r.k) { topic = r.k; since = Date.now(); again = /^(joke|fact|riddle|quiz|rwanda|rap|rps|verse)$/.test(r.k) ? { verse: 'another bible verse', joke: 'tell me a joke', fact: 'tell me a fun fact', riddle: 'give me a riddle', quiz: 'quiz', rwanda: 'tell me about rwanda', rap: 'rap for me', rps: 'rock paper scissors' }[r.k] : t; } else topic = 'other'; }
-  if (!r.soft && r.q) prev = r.q; if (r.place) place = r.place; if (r.do === 'verse') source = r.what; pend = r.pend ?? null;
+  if (!r.soft && r.q) prev = r.q; if (r.place) place = r.place; if (r.do === 'verse') source = r.what; pend = r.pend ?? null; if (wish) offer = wish;
   if (r.say && !r.lines) said = { say: r.say, v: r.v };
   return r;
 }
@@ -449,13 +455,14 @@ export function ready(raw) {
   if (lang === 'en' && QUICK.test(t)) return 'quick';
   if (fine(t)) return 'sure';
   if (/^(what|why|how|who|where|when)$/.test(t)) return 'more';
-  if (unfinished(t)) return 'open';
+  if (!personal(lang === 'en' ? t : flat(t), lang) && unfinished(t)) return 'open';
   if (ask === 'name') return 'sure';
   if (pend || ask || after) return 'more';
   if (/^(hi|hello|hey|yo|good (morning|afternoon|evening|day))( there)?$/.test(t)) return 'more';
   for (const [, re] of SWITCH) if (re.test(t)) return /french|fran|kinya|ital|chin|mandar|engl|angl|ingl|文|语/i.test(t) ? 'sure' : 'more';
   const p = PACKS[lang];
-  if (p && colourOf(t, lang)?.sure) return 'sure';
+  if (p && (colourOf(t, lang)?.sure || personal(flat(t), lang))) return 'sure';
+  if (lang === 'en' && personal(t, 'en')) return 'sure';
   if (p) { const f = p.find(t); if (!f) return 'none'; if (typeof f !== 'string') return 'sure'; if (QUICK.test(f) && p.whole(t)) return 'quick'; return /^(play|timer|weather|hello)|^set a timer/.test(f) || EVERYDAY.some((e) => e.mood && e.cmd === f) ? 'more' : 'sure'; }
   if (!direct(t, {}, true)) return 'none';
   return EVERYDAY.some((e) => e.mood && e.en.test(t)) || /^(play|time|look|good|one|no|yes|i'?m|i am|i feel|my)\b|\d|\b(play|put on|listen|name is|call me|say|repeat|timer|weather)\b|\b(is|on|in|by)$/.test(t) ? 'more' : 'sure';

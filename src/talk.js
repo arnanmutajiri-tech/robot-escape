@@ -1,6 +1,7 @@
 // Listening, speaking, the camera and the flashlight.
 import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome } from './mind.js';
 import { PACKS } from './lang.js';
+import { ROUGH, BARE } from './name.js';
 import { voice } from './voice.js';
 import { sound, beat } from './sound.js';
 import { player, find, label, lookup, styleOf } from './music.js';
@@ -38,13 +39,15 @@ export function initTalk(R) {
   // iPhones on iOS 27 go deaf if a session is cut short or started cold (WebKit bug 321436), so there each
   // session starts right after a spoken phrase and is left to end by itself.
   const ios = +(navigator.userAgent.match(/Version\/(\d+)/)?.[1] ?? 99), careful = apple && ios > 26, android = /Android/.test(navigator.userAgent), phone = apple || android;
+  // Chrome on a computer can listen to a cleaned-up microphone (from version 135), so a song played here does not drown the name.
+  let clean = !phone && +(navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? 0) >= 135 && !/Edg\//.test(navigator.userAgent);
   const KEY = 'arnan-mic', keep = (v) => { try { v ? localStorage.setItem(KEY, '1') : localStorage.removeItem(KEY); } catch { /* private mode */ } }, kept = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
   let local = false; try { SR?.available?.({ langs: ['en-US'], processLocally: true }).then((x) => { local = x === 'available' && /^en-US$/i.test(navigator.language); }).catch(() => {}); } catch { /* older browsers */ }
   // The pieces of one sentence. After a pause the browser starts a new piece; Android repeats the earlier words in it.
   const joined = (l) => l.reduce((o, x) => { const p = o.at(-1); if (p && x.toLowerCase().startsWith(p.toLowerCase())) o[o.length - 1] = x; else if (x) o.push(x); return o; }, []).join(' ').replace(/\s+/g, ' ').trim();
   const pill = $('#ear');
   const ear = {
-    on: false, rec: null, ear: 0, until: 0, held: false, text: '', act: 0, carry: '', rounds: 0, waits: false, due: 0, loudAt: 0, floor: .02, fails: 0, idle: 0, armed: false,
+    on: false, rec: null, ear: 0, until: 0, held: false, text: '', act: 0, carry: '', rounds: 0, waits: false, due: 0, loudAt: 0, floor: .02, fails: 0, idle: 0, armed: false, dip: 0, over: .02, hot: 0, good: null, missedDips: 0,
     awake() { return Date.now() < this.until; },
     wake(ms = 9000) { this.until = Date.now() + ms; clearTimeout(this.doze); this.doze = setTimeout(() => state(), ms + 30); },
     async start() { // from a tap, or by itself when the browser already remembers the permission
@@ -60,13 +63,15 @@ export function initTalk(R) {
       const now = language(); x.lang = now !== 'en' ? PACKS[now].speech[Math.min(this.ear, PACKS[now].speech.length - 1)] : /^en/i.test(navigator.language) ? navigator.language : 'en-US'; x.interimResults = true; x.continuous = !careful; x.maxAlternatives = 5;
       if (local && now === 'en') { x.processLocally = true; try { x.phrases = [NAME, `hey ${NAME}`, 'Arnan', 'hey Arnan'].map((n) => new SpeechRecognitionPhrase(n, 8)); } catch { /* not supported */ } }
       x.onresult = (e) => {
+        this.missedDips = 0;
         const l = [...e.results]; let t = joined(l.slice(-8).map((y) => y[0].transcript.trim()));
         if (x.mute || (careful && R.speaking)) { x.past = t.split(' ').length; return; } if (R.speaking) return; this.fails = 0;
         if (x.past) { t = t.split(' ').slice(x.past).join(' '); if (t) this.take(t, l.at(-1).isFinal); return; } // an iPhone session that ran on while it spoke: only the new words count
-        const last = l[l.length - 1], head = last[0].transcript.trim(); this.take(t, last.isFinal, [...last].slice(1).map((y) => t.endsWith(head) ? t.slice(0, t.length - head.length) + y.transcript.trim() : y.transcript.trim())); };
+        const last = l[l.length - 1], head = last[0].transcript.trim(); if (playing() && !this.awake()) t = this.overMusic(t, [...last].map((y) => y.transcript.trim()), last.isFinal); this.take(t, last.isFinal, [...last].slice(1).map((y) => t.endsWith(head) ? t.slice(0, t.length - head.length) + y.transcript.trim() : y.transcript.trim())); };
       x.onerror = (e) => { failed = e.error; };
       x.onend = () => {
         if (this.rec === x) this.rec = null; if (!this.on) return state();
+        if (x.track && failed && !/no-speech|aborted|network/.test(failed)) { clean = false; this.again = setTimeout(() => this.open(), 60); return; } // the cleaned-up microphone does not work here
         if (/language/.test(failed) && language() !== 'en' && this.ear < PACKS[language()].speech.length - 1) { this.ear++; this.again = setTimeout(() => this.open(), 60); return; } // this browser lacks the language: try the next closest
         if (/not-allowed|service|audio-capture|language/.test(failed) || (failed === 'network' && ++this.fails > 2)) {
           const wasTap = Date.now() - this.tapped < 30000; this.stop(failed !== 'network'); if (!wasTap) return;
@@ -81,8 +86,23 @@ export function initTalk(R) {
         if (careful) { if (Date.now() - this.idle > 300000) { this.slept = true; return this.stop(false); } return void voice.hush(() => this.open()); }
         this.again = setTimeout(() => this.open(), failed === 'network' ? 1500 : Date.now() - born < 1200 ? 900 : 60);
       };
-      try { x.start(); } catch { this.rec = null; this.again = setTimeout(() => this.open(), 600); }
+      const track = clean && playing() ? voice.track : null; x.track = !!track;
+      try { track ? x.start(track) : x.start(); } catch { if (track) clean = false; this.rec = null; this.again = setTimeout(() => this.open(), 600); }
       state();
+    },
+    // A song is on and the name was not caught as such: look for something close to it, or for an order that needs no name.
+    overMusic(t, says, final) {
+      WAKE.lastIndex = 0; if (WAKE.test(t)) return t;
+      for (const x of says) { const m = x.match(ROUGH); if (m && (final || m[0].length < x.length)) return `${NAME} ${x.slice(m[0].length)}`.trim(); }
+      const order = final && says.find((x) => BARE.test(x)); return order ? `${NAME} ${order}` : t;
+    },
+    // Somebody speaks up over the song: turn it down at once, so the name and what follows are heard properly.
+    duck() {
+      if (!this.on || !playing() || R.speaking || !voice.track) { this.hot = 0; return; }
+      const v = voice.mic(), loudNow = v > Math.max(.07, this.over * 2.4); this.hot = loudNow ? this.hot + 1 : 0;
+      if (!loudNow) this.over += (v - this.over) * (v < this.over ? .3 : .03); else this.over += (v - this.over) * .008; // what is left of the song
+      if (this.hot >= 2 || (loudNow && Date.now() < this.dip)) { const was = Date.now() < this.dip; this.dip = Date.now() + 2200; if (!was) { state(); this.missedDips++; } clearTimeout(this.undip); this.undip = setTimeout(() => state(), 2230); }
+      if (this.missedDips > 3 && this.rec?.track) { clean = false; this.missedDips = 0; this.pause(); this.open(); } // it hears a voice but gets no words: back to the ordinary way
     },
     // Waits until the visitor has really stopped, then answers the whole sentence. How long depends on what was heard so
     // far: "stop" is complete, "can you tell me" is not. Every new word starts the wait again.
@@ -98,22 +118,28 @@ export function initTalk(R) {
       this.wake(); heard.textContent = raw; state();
       const fresh = raw.split(' ').length !== this.text.split(' ').length, now = Date.now();
       if (raw === this.text && !final) return;
+      // Words of the song can run on after an order that was already complete. They must not hold it up or spoil it.
+      if (playing() && !careful) {
+        const g = this.good && raw.toLowerCase().startsWith(this.good.raw.toLowerCase()) ? this.good : null;
+        if (g && /none|open/.test(kind)) { raw = g.raw; others = g.others; kind = g.kind; } else if (/quick|sure|more/.test(kind)) this.good = { raw, others, kind, by: g?.by ?? now + (kind === 'more' ? 3400 : 2600) }; else this.good = null;
+      } else this.good = null;
       this.text = raw; clearTimeout(this.act);
       if (careful) { this.queued = [raw, others, kind]; return; } // answered when the session closes by itself
       const ms = { quick: 350, short: 700, sure: 1000, name: 1700, more: 1500, none: 1700, open: 3000 }[kind];
       // the browser's final version comes after a silence of its own, so it does not start the wait from zero
       if (!final) this.due = now + ms; else this.due = kind === 'open' ? now + ms : Math.max(now + 80, fresh ? now + ms * .6 : Math.min(this.due, now + ms));
+      if (this.good) this.due = Math.min(this.due, Math.max(now + 80, this.good.by));
       this.waits = true; this.late = this.due + 2500; this.settle([raw, others]);
     },
     // Still hearing a voice when the time is up, on computers where the microphone level is known: wait for the words.
     settle(q) { this.act = setTimeout(() => { if (Date.now() < this.late && !playing() && Date.now() - this.loudAt < 350) { this.due = Date.now() + 250; return this.settle(q); } this.fire(q); }, Math.max(0, this.due - Date.now())); },
     level() { const v = voice.mic(); if (!v) return; this.floor = Math.min(v, this.floor * 1.03 + .0004); if (v > Math.max(.1, this.floor * 3)) this.loudAt = Date.now(); },
-    fire([raw, others]) { clearTimeout(this.act); this.waits = false; this.queued = null; this.rounds = 0; this.carry = ''; this.perked = false; reply(raw, true, others); },
+    fire([raw, others]) { clearTimeout(this.act); this.good = null; this.waits = false; this.queued = null; this.rounds = 0; this.carry = ''; this.perked = false; reply(raw, true, others); },
   };
-  setInterval(() => { if (ear.waits) ear.level(); }, 80);
+  setInterval(() => { if (ear.waits) ear.level(); ear.duck(); }, 80);
   function state() {
     const s = R.speaking ? 'speaking' : ear.rec && ear.on ? (ear.awake() ? 'listening' : 'standby') : ear.rec ? 'closing' : 'off';
-    chat.dataset.state = s; tune.volume(s === 'speaking' || s === 'listening' ? 14 : loud); R.listening = s === 'listening';
+    chat.dataset.state = s; tune.volume(s === 'speaking' || s === 'listening' ? 8 : Date.now() < ear.dip ? 14 : ear.on && !phone ? Math.min(loud, loud === 100 ? 90 : 60) : loud); R.listening = s === 'listening';
     sign.textContent = { speaking: 'Speaking', listening: 'Listening', standby: `Mic on. Say "${NAME}"`, closing: 'Closing the microphone', off: 'Microphone off' }[s];
     mic.setAttribute('aria-pressed', ear.on); mic.querySelector('span').textContent = ear.on ? 'Mic off' : 'Speak';
     pill.hidden = R.open || !(ear.on || ear.armed || ear.slept); pill.classList.toggle('on', ear.on);
