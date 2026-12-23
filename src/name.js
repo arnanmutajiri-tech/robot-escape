@@ -7,7 +7,7 @@ const NOT = "(?<!\\b(?:pro|the|mad|air|at|to|hbo|apple|climate|by|with|a)[ -])",
 const first = "(?:marks|macs|mex|emox)";
 const loose = "ma(?:r?[ckq]s?|cks?|ks|kes|kisi|x\\w*|ss?|sk|ps|t|ts|tt|tch|rx|rcus)|m[ueo](?:x|cks?|ks|chs?)|moks|nax|necks|mix|backs|bax|vax|emox|and max|am ax";
 // The full name, as recognisers tend to write it.
-const full = "h?arn\\w{0,5}(?:'s)?|h?ernan|an+an|adnan|arlan|(?:our|are|r) ?nan";
+const full = "h?arn(?!aqu)\\w{0,5}(?:'s)?|h?ernan|an+an|adnan|arlan|(?:our|are|r) ?nan";
 const fullLoose = "h?ern[aeiou]n+d?|a?r?hn[ao]n|arman|on+an|(?:our|are|r|her) ?(?:nan|non|nun|none|known)|ana|anna|honou?r|robot";
 const hey = "(?:hey|hay|he|eh|ehi|hé|ok|okay|hi|hello|yo|a|salut|ciao|muraho|allo|allô)";
 const firm = hey.replace("|he|", "|").replace("|a|", "|");

@@ -5,6 +5,7 @@ import rw from './lang/rw.js';
 import it from './lang/it.js';
 import zh from './lang/zh.js';
 import { phrasesOf, linesOf } from './everyday.js';
+import { lifeLines } from './life.js';
 
 export const flat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/['’`-]/g, ' ').replace(/\s+/g, ' ').trim();
 // Spelling reduced to rough sounds, so accents and small mistakes still match.
@@ -17,7 +18,7 @@ export function near(a, b) {
 }
 // orders: [English order, "phrase|phrase|=only when it is all that was said"]. args: [regex, match => order], tried first.
 function pack(p) {
-  p.orders = [...phrasesOf(p.code), ...p.orders]; Object.assign(p.say, linesOf(p.code));
+  p.orders = [...phrasesOf(p.code), ...p.orders]; Object.assign(p.say, linesOf(p.code), lifeLines(p.code));
   const list = p.orders.flatMap(([cmd, all]) => all.split('|').map((x) => x[0] === '=' ? [flat(x.slice(1)), cmd, true] : [flat(x), cmd])).sort((a, b) => b[0].length - a[0].length);
   const all = new Set(list.map((x) => x[0])); p.whole = (t) => all.has(flat(t)); // a phrase we know from start to end
   p.find = (raw) => {

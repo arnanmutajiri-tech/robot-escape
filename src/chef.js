@@ -17,6 +17,7 @@ const others = [...RECIPES.filter((r) => r.id === 'kawunga'), ...RECIPES.filter(
 const find = (t, exact) => { for (const r of others) { const m = t.match(r.is); if (!m) continue; if (!exact || /^(?:isombe|ubugari|cassava)$/.test(r.id)) return r; const left = t.replace(new RegExp(r.is.source, 'g'), ' ').replace(WORDS, ' ').replace(/[\s?.,!]+/g, ' ').replace(/怎么|如何|怎样|教我|做|煮|我想|的|一个|请|给我|食谱|菜谱|炖|炒|自制|好吃/g, '').trim(); if (left.length < 3) return r; } return null; };
 // What was asked: { dish } a checked recipe, { ask } any other dish, { menu: true } only "I want to cook", or null.
 export function cooking(t, l) {
+  if (/^what (?:should|can|could|do) (?:i|we) (?:eat|have for (?:dinner|lunch|breakfast))(?: \w+)?$|^(?:qu est ce que je peux manger|je mange quoi|cosa posso mangiare|cosa mangio|ndye iki|ndarya iki|吃什么好?|我该吃什么|今天吃什么)$/.test(l === 'en' ? t : flat(t))) return { menu: true };
   const f = l === 'en' ? t : flat(t); if (NOTFOOD.test(f)) return null;
   if (/^(?:(?:the |my )?history|who |when |where |what is|what are|why |do you|did you|are you|is |does |eat|i (?:ate|like|love|hate))/.test(f) && !SURE[l].test(f) || !(COOK[l].test(f) || COOK.en.test(t))) return null;
   const sure = SURE[l].test(f) || SURE.en.test(t), dish = find(f, true); if (dish) return { dish };

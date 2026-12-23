@@ -92,7 +92,7 @@ export const voice = {
     if ((apple && tongue === 'en') || all) return; all = true; await index(); if (!list) { all = false; return; }
     const names = Object.keys(list[tongue] ?? {}), mine = tongue, quick = names.filter((n) => n.length < 24 && /[.?!。？]$/.test(n)).slice(0, small ? 50 : 120); await Promise.allSettled(quick.map(clip));
     if (small || navigator.connection?.saveData) return;
-    for (const n of names) { if (tongue !== mine) return; if (document.hidden) await wait(3000); if (!clips.has(file(n))) await fetch(`voice/${file(n)}.mp3`).then((r) => r.arrayBuffer()).catch(() => {}); await wait(60); }
+    for (const n of names) { if (tongue !== mine) return; if (n.length > 130) continue; if (document.hidden) await wait(3000); if (!clips.has(file(n))) await fetch(`voice/${file(n)}.mp3`).then((r) => r.arrayBuffer()).catch(() => {}); await wait(60); }
   },
   async say(text, o) {
     const me = ++turn, live = o.live; this.clip = false; o.live = () => live() && me === turn;

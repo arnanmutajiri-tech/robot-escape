@@ -20,7 +20,7 @@ const ASKS = {
 // Real questions that also hold one of Max's order words: "how do I play chess", "weather and climate", "teach me physics".
 const BIG = /^(?:(?:so|and|but|okay|ok|please|now|can you|could you) )*(?:teach me (?!(?:a|some) (?:joke|rap|riddle|trick)|kinyarwanda|french|italian|chinese)|(?:what(?:'?s| is| are) )?(?:the )?(?:difference|relationship) between |how (?:do|does|did|can|should|would) (?:i|we|people|you) (?!do$|do today|doing|feel|know|like|work|look|sleep|see|hear|(?:open|break|knock|stop|start|turn|talk|speak|call|get out|escape|play (?:music|a song|songs|rap|gospel))\b|.*\b(?:glass|your|yourself)\b)\w+ \w+|(?:what|how) (?:is|does|big is)(?: the)? time (?:complexity|zones?|travel|dilation)|what should i (?:\w+ )(?:\w+ )*(?:before|after|for|if|when)\b|should i \w+ .* or |(?:can you )?help me (?:with|to|understand|study|prepare)\b(?! .*\bmusic\b))/;
 const MORE = /^(?:(?:and|but|so|okay|ok|wait|et|mais|e|ma) )*(?:why|how|how come|what about|explain|tell me more|more|go on|continue|keep going|shorter|longer|simpler|for example|give me (?:an|another) example|(?:the |give me the |go to the )?next (?:lesson|topic|chapter|part|step)|lecon suivante|prossima lezione|isomo rikurikira|下一课|make it (?:shorter|longer|simpler|better|funnier|formal|polite|more|less)|say it (?:simpler|differently)|i (?:do not|don'?t) (?:understand|get it)|what do you mean|pourquoi|comment|explique|encore|plus|perche|come|spiega|ancora|kuki|gute|sobanura|komeza|为什么|怎么|继续|解释|再)(?![a-z])/;
-let past = [], at = 0, off = 0;
+let past = [], at = 0, noted = 0, off = 0;
 const flat = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’-]/g, ' ');
 const words = (t) => /[\u4e00-\u9fff]/.test(t) ? t.replace(/\s/g, '').length / 2 : t.split(' ').length;
 export const think = {
@@ -30,13 +30,15 @@ export const think = {
   asks: (t, l) => (ASKS[l].test(l === 'en' ? t : flat(t)) || l !== 'en' && ASKS.en.test(t)) && words(t) > 1.4,
   big: (t, l) => l === 'en' && BIG.test(t),
   // "Why?" or "make it shorter", soon after one of its answers
-  follows: (t) => Date.now() - at < (/lesson|lecon|lezione|isomo|课/.test(flat(t)) ? 1800000 : 120000) && MORE.test(flat(t)) && words(t) < 12,
-  forget() { past = []; at = 0; },
+  follows: (t) => Date.now() - noted < 120000 && MORE.test(flat(t)) && words(t) < 4.5 && !/^how (?!come|so)/.test(t) || Date.now() - at < (/lesson|lecon|lezione|isomo|课/.test(flat(t)) ? 1800000 : 120000) && MORE.test(flat(t)) && words(t) < 12,
+  forget() { past = []; at = noted = 0; },
+  // An answer Max knew by heart, so "why?" or "tell me more" can go on from there.
+  note(q, say) { past = [...past, [q.slice(0, 700), say]].slice(-3); noted = Date.now(); },
   async ask(q, lang, mode, fresh) {
     if (fresh) this.forget();
     const long = !mode && LONG.test(flat(q.toLowerCase())) && !/^(?:what|who|why|how|when|where|is|are)\b/i.test(q);
     try {
-      const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: q.slice(0, 700), lang, long, mode, past: Date.now() - at < 30 * 60000 ? past : [] }), signal: AbortSignal.timeout?.(55000) });
+      const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: q.slice(0, 700), lang, long, mode, past: Date.now() - Math.max(at, noted) < 30 * 60000 ? past : [] }), signal: AbortSignal.timeout?.(55000) });
       const j = await r.json(); if (!j.say) { if (j.error === 'off') off = Date.now() + 36e5; else if (j.error === 'limit') off = Date.now() + 6e5; return { error: j.error ?? 'model' }; }
       past = [...past, [q.slice(0, 700), j.say.slice(0, 6000)]].slice(-3); at = Date.now(); return { say: j.say, long, cut: j.cut };
     } catch { return { error: 'model' }; }
