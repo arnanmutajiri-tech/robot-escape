@@ -111,7 +111,7 @@ export const QUIZ = [
   ['What do people call Rwanda?', ['The land of a thousand hills', 'The land of ten lakes', 'The land of the sun'], 0],
   ['How long is the canopy walkway in Nyungwe?', ['60 metres', '160 metres', '600 metres'], 1],
   ['What is Umuganda?', ['A dance', 'A monthly community work day', 'A kind of tea'], 1],
-  ['What does Fungura mean?', ['Open', 'Run', 'Glass'], 0],
+  ['What does Éveil mean?', ['Awakening', 'Escape', 'Glass'], 0],
   ['How many hearts does an octopus have?', ['One', 'Two', 'Three'], 2],
   ['The word robot comes from which language?', ['Czech', 'Latin', 'Japanese'], 0],
   ['The first computer bug was a real animal. Which one?', ['A spider', 'A moth', 'An ant'], 1],

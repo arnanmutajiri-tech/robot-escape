@@ -9,15 +9,28 @@ js = subprocess.run('npx esbuild tools/lines.mjs --bundle --platform=node --form
 lines = json.loads(js); models = pathlib.Path(sys.argv[1]); todo = sys.argv[2:] or list(lines)
 # How local words sound, written the way each language would spell them.
 SOUND = {
-    'en': (('Fungura', 'Foon goora'), ('Kinyarwanda', 'Kin ya rwanda'), ('Akazuba', 'Aka zooba'), ('Ikirezi', 'Eeky rezzy'), ('Mwiza', 'Mweeza'), ('Ngabo', 'Nn gahbo'), ('Urumuri', 'Ooroo moory'), ('Kwita Izina', 'Kweeta Ee zeena'), ('Akagera', 'Aka gaira'), ('Nyungwe', 'Nyoong way'), ('Kivu', 'Keevoo'), ('Karisimbi', 'Kari simby'), ('Umuganda', 'Oomoo ganda'), ('isombe', 'ee som bay'), ('ubugali', 'ooboo gahly'), ('brochette', 'broshette'), ('GANZA', 'Ganza'), ('Bisoke', 'Bee so kay'), ('Muhabura', 'Moo ha boora')),
+    'en': (('Éveil', 'Ay vay'), ('Kinyarwanda', 'Kin ya rwanda'), ('Akazuba', 'Aka zooba'), ('Ikirezi', 'Eeky rezzy'), ('Mwiza', 'Mweeza'), ('Ngabo', 'Nn gahbo'), ('Urumuri', 'Ooroo moory'), ('Kwita Izina', 'Kweeta Ee zeena'), ('Akagera', 'Aka gaira'), ('Nyungwe', 'Nyoong way'), ('Kivu', 'Keevoo'), ('Karisimbi', 'Kari simby'), ('Umuganda', 'Oomoo ganda'), ('isombe', 'ee som bay'), ('ubugali', 'ooboo gahly'), ('brochette', 'broshette'), ('GANZA', 'Ganza'), ('Bisoke', 'Bee so kay'), ('Muhabura', 'Moo ha boora')),
     'fr': (('Arnan', 'Arnane'), ('Kigali', 'Kigali'), ('isombe', 'isombé'), ('ubugali', 'oubougali'), ('Kwita Izina', 'Kwita Izina'), ('GANZA', 'Ganza')),
     'it': (('kinyarwanda', 'kinia ruanda'),),
     'rw': (('Mu 1994', 'Mu gihumbi magana cyenda na mirongo cyenda na kane'), ('ecran', 'ekra'), ('cy', 'ch'), ('Cy', 'Ch'), ('browser', 'burawuza'), ('robot', 'robo')),
-    'zh': (('Nano', '纳诺'), ('Arnan', '阿尔南'), (' ', '')),
+    'zh': (('Max', '麦克斯'), ('Arnan', '阿尔南'), (' ', '')),
 }
 VOICE = {'en': ('en-gb', 1.12), 'fr': ('fr-fr', .95), 'it': ('it', 1.04), 'rw': ('sw', .96), 'zh': ('', 1.05)}
+def han(n):  # a number in Chinese words, because the Chinese model skips digits
+    d = '零一二三四五六七八九'
+    if n < 10: return d[n]
+    for k, w in ((10000, '万'), (1000, '千'), (100, '百'), (10, '十')):
+        if n >= k: r = n % k; return ('' if n // k == 1 and k == 10 else han(n // k)) + w + ('' if not r else ('零' if r < k // 10 else '一' if k == 100 and 9 < r < 20 else '') + han(r))
+CHAPTER = {'en': ', chapter {}, verse {}.', 'fr': ', chapitre {}, verset {}.', 'it': ', capitolo {}, versetto {}.', 'zh': '第{}章，第{}节。'}
+FIRST = {'en': ('First ', 'Second '), 'fr': ('Premier ', 'Deuxième '), 'it': ('Prima ', 'Seconda ')}
 def spoken(t, l):
+    ref = re.search(r'(?:(?<= )([12]) )?([^\W\d]+) ?(\d+):(\d+)[.。]$', t) # a Bible reference
+    if ref: t = t[:ref.start()] + (FIRST[l][int(ref[1]) - 1] if ref[1] else '') + ref[2] + CHAPTER[l].format(ref[3], ref[4])
+    t = re.sub('[“”]', '', t) if ref else t
     if l == 'en': t = re.sub(r'^the (\d+)$', lambda m: 'the ' + m[1] + ('th' if 10 < int(m[1]) < 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(int(m[1]) % 10, 'th')), t)
+    if l == 'zh':
+        t = re.sub(r'\d{4}(?=年)', lambda m: ''.join('零一二三四五六七八九'[int(c)] for c in m[0]), t.replace('—', '，'))
+        t = re.sub(r'\d+(?:[,，]\d{3})*', lambda m: han(int(re.sub('[,，]', '', m[0]))), t)
     for a, b in SOUND[l]: t = t.replace(a, b)
     return t
 name = lambda t, l: hashlib.sha1(({'en': 'george2', 'fr': 'george4fr'}.get(l, f'george3{l}') + spoken(t, l)).encode()).hexdigest()[:10]

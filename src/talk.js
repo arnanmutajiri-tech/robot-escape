@@ -15,7 +15,7 @@ const STYLES = { '': 'Something good. Coming up.', rap: 'Rap. Coming up.', afrob
 
 export function initTalk(R) {
   const chat = $('#chat'), said = $('#said'), heard = $('#heard'), sign = $('#sign'), mic = $('#mic'), form = $('#ask'), box = $('#line'), open = $('#talk'), lens = $('#lens'), video = $('#lens video'), over = $('#lens canvas'), still = $('#lens img'), work = $('#work'), mute = $('#mute');
-  let muted = false, saying = 0, stream = null, kind = '', timer = 0, timerEnd = 0, shot = null, busy = 0;
+  let loud = 75, muted = false, saying = 0, stream = null, kind = '', timer = 0, timerEnd = 0, shot = null, busy = 0;
   const tune = player($('#tune'), $('#song'), $('#tap'));
   const playing = () => tune.on, wait = (n) => new Promise((r) => setTimeout(r, n));
 
@@ -25,7 +25,7 @@ export function initTalk(R) {
     text = tr(text); v = v?.map(tr);
     const id = ++saying, words = text.split(' '), ends = []; let c = 0, shown = 0;
     for (const w of words) ends.push(c += w.length + 1);
-    voice.stop(); ear.pause(); said.textContent = ''; $('#live').textContent = text; R.speaking = true; state();
+    voice.stop(); ear.pause(); said.textContent = ''; const wide = text.replace(/[\u4e00-\u9fff]/g, 'xx').length; said.className = wide > 200 ? 'longer' : wide > 100 ? 'long' : ''; $('#live').textContent = text; R.speaking = true; state();
     const show = (f) => { if (id !== saying) return; const n = f >= 1 ? words.length : ends.findIndex((e) => e > f * c) + 1; if (n <= shown) return; said.textContent = words.slice(0, n).join(' '); while (shown < n) R.word(words[shown], shown++, words.length); };
     return voice.say(text, { v, own, muted: muted || quiet, show, live: () => id === saying }).then(() => {
       if (id !== saying) return false;
@@ -96,7 +96,7 @@ export function initTalk(R) {
   };
   function state() {
     const s = R.speaking ? 'speaking' : ear.rec && ear.on ? (ear.awake() ? 'listening' : 'standby') : ear.rec ? 'closing' : 'off';
-    chat.dataset.state = s; tune.volume(s === 'speaking' || s === 'listening' ? 14 : 75); R.listening = s === 'listening';
+    chat.dataset.state = s; tune.volume(s === 'speaking' || s === 'listening' ? 14 : loud); R.listening = s === 'listening';
     sign.textContent = { speaking: 'Speaking', listening: 'Listening', standby: `Mic on. Say "${NAME}"`, closing: 'Closing the microphone', off: 'Microphone off' }[s];
     mic.setAttribute('aria-pressed', ear.on); mic.querySelector('span').textContent = ear.on ? 'Mic off' : 'Speak';
     pill.hidden = R.open || !(ear.on || ear.armed || ear.slept); pill.classList.toggle('on', ear.on);
@@ -131,7 +131,7 @@ export function initTalk(R) {
   let missed = 0, misses = 0;
   async function reply(text, spoken, others) {
     heard.textContent = text; work.hidden = true;
-    const a = answer(text, { out: R.isOut(), playing: playing() }, others); const n = ++busy; ear.held = false;
+    const a = answer(text, { out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd }, others); const n = ++busy; ear.held = false;
     if (!a) return;
     if (a.miss) { misses = Date.now() - missed < 30000 ? misses + 1 : 1; missed = Date.now(); if (spoken && misses > 2) { ear.until = 0; return state(); } } // probably not talking to us
     if (a.g) R.gesture(a.g);
@@ -152,12 +152,15 @@ export function initTalk(R) {
       case 'camera-off': line = kind === 'face' ? 'Eyes closed. The camera is off.' : 'The camera is already off.'; if (kind === 'face') release(); break;
       case 'photo': if (await camera()) { line = 'Move a little to the left. Three. Two. One.'; then = snap; } else line = lost(); break;
       case 'timer': clearTimeout(timer); timerEnd = Date.now() + a.secs * 1000; timer = setTimeout(ring, a.secs * 1000); break;
+      case 'all-off': tune.stop(); await light(false); release(); break;
+      case 'volume': loud = a.up ? 100 : 35; break;
       case 'timer-off': clearTimeout(timer); timerEnd = 0; break;
       case 'eyes': R.tint = COLOURS[a.colour] ?? null; break;
       case 'knock': R.knock(); break;
       case 'lang': voice.tongue(a.to); ear.ear = 0; voice.unlock(); voice.load(); tongues(); break;
       case 'weather': [line, v] = await weather(a); if (n !== busy) return; break;
       case 'look': more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); break;
+      case 'verse': more(...a.source); break;
       case 'care': more('Find someone to talk to', 'https://findahelpline.com'); break;
       case 'site': { const w = window.open(a.url, '_blank'); if (w) w.opener = null; more(`Open ${a.title}`, a.url); if (!w) { line = `${tr(line)} ${tr('Tap here to open it.')}`; v = [a.say, 'Tap here to open it.']; } break; }
       case 'status': [line, v] = await status(); break;

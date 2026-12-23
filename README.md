@@ -1,6 +1,6 @@
-# FUNGURA
+# ÉVEIL
 
-A robot is stuck behind your screen. It sees your cursor, puts its hands on the glass, and wants out. "Fungura" is Kinyarwanda for "open".
+A robot is stuck behind your screen. It sees your cursor, puts its hands on the glass, and wants out. "Éveil" is French for "awakening".
 
 **Live:** https://robot-escape.vercel.app
 
@@ -8,7 +8,7 @@ Scroll through four chapters: **Wake**, **Reach**, **Crack**, **Out**. Hold your
 
 ## Talk to it
 
-You call the robot **Nano** (its full name is Arnan, and "Arnan" works too). Press "Talk to Nano", then "Speak", and allow the microphone once. After that, open the site and say **"Nano"** or **"Hey Nano"**: it answers out loud, then takes the order. "Hey Nano, open" in one breath works too. You can also type or tap.
+You call the robot **Max** (its full name is Arnan, and "Arnan" works too). Press "Talk to Max", then "Speak", and allow the microphone once. After that, open the site and say **"Max"** or **"Hey Max"**: it answers out loud, then takes the order. "Hey Max, open" in one breath works too. You can also type or tap.
 
 To change the name, edit `src/name.js`, record the lines again and update the text in `site/index.html`.
 
@@ -29,6 +29,10 @@ A "Mic on" sign shows whenever it can hear, with a button to turn it off.
 | "weather in Musanze", "will it rain tomorrow" | live weather from Open-Meteo |
 | "tell me about gorillas / Kigali / Lake Kivu / food" | facts about Rwanda |
 | "show me your car site" | opens one of Arnan's other sites |
+| "turn it off", "what about tomorrow?", "something slower", "louder" | it works out what you mean from what is playing or was just said |
+| anything half said or unclear | it asks back ("For how long?", "Do you mean the music, or the light?") and uses the answer to finish the first request |
+| "bet", "no cap", "that's fire", "I'm cooked" | it understands slang and answers in kind |
+| "a Bible verse for today" | one verse a day, word for word from a published translation; "another one" turns to the next |
 | "riddle", "quiz", "rock paper scissors" | games (English; riddles also in French) |
 | "open" | it breaks the glass (and "go back inside" to undo it) |
 | "flashlight on / off", "take a photo with me" | the phone's lamp, or its own eyes; the front camera |
@@ -38,7 +42,7 @@ A "Mic on" sign shows whenever it can hear, with a button to turn it off.
 
 ### Languages and accents
 
-English, French, Kinyarwanda, Italian and Chinese, all with the same recorded voice. A browser listens in one language at a time, so pick one with the buttons, by voice, or just greet it. Not every browser can hear Kinyarwanda: the site asks for it, then falls back to Swahili and English recognition and matches the words by sound. The Kinyarwanda lines still need a native check.
+English, French, Kinyarwanda, Italian and Chinese, all with the same recorded voice. A browser listens in one language at a time, so pick one with the buttons, by voice, or just greet it. Not every browser can hear Kinyarwanda: the site asks for it, then falls back to Swahili and English recognition and matches the words by sound. Arnan checked the main Kinyarwanda lines; the newer ones for asking back still need his check.
 
 For accents it looks at the recogniser's other guesses and at words that sound alike. If it is not sure, it asks "Did you mean ...?" instead of refusing.
 
@@ -64,6 +68,8 @@ Built with Three.js and Lenis. No trackers, no cookies, strict security headers 
 | `src/name.js` | the name you call it by |
 | `src/mind.js` | what it understands and what it says |
 | `src/talkdata.js`, `src/rwanda.js` | small talk, riddles, quiz; Rwanda facts and Arnan's sites |
+| `src/sense.js`, `src/slang.js` | what "it" can be, asking back, wishes; casual talk |
+| `src/verses.js` | Bible verses: World English Bible Updated, Louis Segond 1910, Riveduta 1927, Chinese Union Version (all public domain, from eBible.org); Kinyarwanda gets the English text because no free translation was found |
 | `src/lang.js`, `src/lang/` | sound-alike matching and the other four languages |
 | `src/talk.js` | listening, answering, camera, flashlight, timer |
 | `src/voice.js` | playing its voice |

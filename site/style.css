@@ -107,3 +107,6 @@ footer{right:var(--pad);bottom:calc(var(--pad)*.55 + env(safe-area-inset-bottom)
 #ear span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#6c7483;margin-right:9px}#ear.on span:before{background:#ff5a45}
 #ear b{font-weight:600;color:var(--gold)}#ear b:empty{display:none}#ear:hover b{text-decoration:underline}
 @media(max-aspect-ratio:9/10){.talking #ear{display:none}}
+#said.long{font-size:clamp(18px,1.75vw,27px);line-height:1.25;font-stretch:105%}
+#said.longer{font-size:clamp(17px,1.5vw,23px);line-height:1.28;font-stretch:103%}
+@media (max-height:560px){#said.long,#said.longer{font-size:14px;line-height:1.3}}
