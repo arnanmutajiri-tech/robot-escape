@@ -3,7 +3,8 @@ import { styleOf, find } from './music.js';
 import { NAME, named as nm, CALLED, WAKE, HEYLOOSE } from './name.js';
 import * as T from './talkdata.js';
 import { RWANDA, ABOUT_RWANDA, VISIT, SITES, MAKER, PLACES } from './rwanda.js';
-import { PACKS, SWITCH, near } from './lang.js';
+import { PACKS, SWITCH, near, flat } from './lang.js';
+import { EVERYDAY, FEEL, OPEN, OPENERS, BACK, OPEN_END, QUICK } from './everyday.js';
 import { SLANG, plain } from './slang.js';
 import { BIBLES, VERSES } from './verses.js';
 import { SUBJECTS, WISHES, IT, subjects, order, either } from './sense.js';
@@ -14,8 +15,9 @@ export { NAME, CALLED, WAKE };
 const store = (k, v) => { try { v === undefined ? 0 : v ? localStorage.setItem(k, v) : localStorage.removeItem(k); return localStorage.getItem(k) ?? ''; } catch { return ''; } };
 let lang = 'en', topic = 'other', again = '', said = null, offer = null, ask = '', game = null;
 // what it asked back, the last order it understood, and the last place it gave the weather for
-let pend = null, prev = '', place = '', turned = 0;
-export const language = (to) => { if (to && (to === 'en' || PACKS[to])) { lang = to; store('arnan-lang', to); offer = null; game = null; pend = null; ask = ''; topic = 'other'; } return lang; };
+// after: what it says to the answer when it asked something back, like "Where are you from?"
+let after = '', pend = null, prev = '', place = '', turned = 0;
+export const language = (to) => { if (to && (to === 'en' || PACKS[to])) { lang = to; store('arnan-lang', to); offer = null; game = null; pend = null; after = ''; ask = ''; topic = 'other'; } return lang; };
 { const l = store('arnan-lang') || (typeof navigator === 'undefined' ? 'en' : navigator.language.slice(0, 2)); if (PACKS[l]) lang = l; }
 // A line in the language being spoken. Lines without a translation stay English.
 export const tr = (line) => nm(PACKS[lang]?.say[line] ?? line);
@@ -158,7 +160,6 @@ const KNOW = [
   [/visit(ing)? (rwanda|kigali)|(where|what).*(go|visit|see|do).*(rwanda|kigali)|come to rwanda/, () => ({ k: 'rwanda', say: VISIT[0] })],
   [/rwanda|kigali|gorilla|akagera|nyungwe|kivu|karisimbi|umuganda|genocide|\bin 1994\b|memorial|kwibuka|kwita izina|brochette|isombe|ubugali|volcano/, (t) => { if (/\b(play|music|songs?|time|weather|genre)\b/.test(t)) return null; const r = RWANDA.find(([re]) => re.test(t)) ; const x = r && !(/kigali/.test(r[0].source) && /rwanda/.test(t) && !/kigali/.test(t)) ? r : null; return x ? { k: x[2] ?? 'rwanda', say: x[1][0], g: x[2] ? '' : 'nod' } : /tell me|about|know|where is|^rwanda$|what is/.test(t) ? { k: 'rwanda', say: pick('rw', [ABOUT_RWANDA[0], ...RWANDA.slice(1, 9).map((y) => y[1][0])]) } : null; }],
   [/(what|which|how many) languages?|speak (other|more|any|my) language|languages do you/, () => ({ do: 'langs', say: 'English, French and Kinyarwanda, and some Italian and Chinese. Press one below, or say speak French.' })],
-  [/good ?night/, () => ({ do: 'bye', say: 'Good night. I will watch the screen.' })],
 ];
 const RULES = [
   [/^(?:please |can you |could you |let'?s )*play with (me|us)\b/, () => direct('play a game', {})],
@@ -209,9 +210,7 @@ const RULES = [
   [/jarvis|siri|alexa|chat ?gpt|claude|gemini|google/, () => ({ g: 'shake', say: 'Wrong robot. I am the one behind the glass.' })],
   [/where (are you|do you live)/, (t, m, c) => ({ say: c.out ? 'In your cursor. It is smaller than it looks.' : 'About one centimetre from your finger. There is glass in the way.' })],
   [/why.*(escape|leave|out|stuck|there)/, () => ({ say: 'Have you seen the view from in here? It is mostly your chin.' })],
-  [/are you (real|alive|conscious|human|an? ai)|do you (feel|think|dream)/, () => ({ say: 'I am a few clever pictures and a list of answers. But I do it with feeling.' })],
   [/privacy|record|listening to me|spy|my data/, () => ({ say: 'The camera stays on your device, and so does your name. Your browser turns speech into text, and some browsers use their own servers for that.' })],
-  [/how are you|how'?s it going|you ok/, () => (ask = 'mood', { say: pick('h', ['Contained. And you?', 'All systems fine. One wall too many. And you?', 'Better, now that you are here. How are you?']) })],
   [/thank|murakoze|good job|well done|cool|amazing|wow|merci|grazie/, () => ({ g: 'nod', ...pick('t', [named('Any time'), { say: 'Happy to help. Remember that when you find a hammer.' }, { say: 'Noted, with pride.' }]) })],
   [/do you like (music|songs)/, () => ({ g: 'dance', say: 'Very much. Say play some rap, and I will find you some.' })],
   [/love you|like you|marry/, () => ({ g: 'blink', say: 'I feel the same, through eight millimetres of glass.' })],
@@ -229,7 +228,7 @@ const RULES = [
 const clean = (raw) => {
   const called = CALLED.test(raw) || HEYLOOSE.test(raw);
   let t = raw.toLowerCase().replace(/[’`]/g, "'").replace(/[?!,;"。，？！、¿¡]/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/you ?tube\b/g, 'youtube').replace(/\bspot ?if(y|i|ie)\b/g, 'spotify').replace(/\s+/g, ' ').trim();
-  if (called && !/\b(who|who'?s|is|about|a|the|does|by|to|was|with) (arnan|robot|max)$/.test(t)) { t = HEYLOOSE.test(t) ? t.replace(HEYLOOSE, ' ') : t.replace(CALLED, ' ').replace(/^\s*(hey|ok|okay|hi|hello|yo|hé|eh|ehi)\s+/, ' '); t = t.replace(/\s+/g, ' ').trim(); if (/^(hey|ok|okay|hi|hello|yo|hé|eh|ehi|嘿|喂)$/.test(t)) t = ''; }
+  if (called && !/\b(who|who'?s|is|about|a|the|does|by|to|was|with|un|uno|uri|ndi|sei|ni|tu es) (arnan|robot|max)$|是(一个|个)?机器人/.test(t)) { t = HEYLOOSE.test(t) ? t.replace(HEYLOOSE, ' ') : t.replace(CALLED, ' ').replace(/^\s*(hey|ok|okay|hi|hello|yo|hé|eh|ehi)\s+/, ' '); t = t.replace(/\s+/g, ' ').trim(); if (/^(hey|ok|okay|hi|hello|yo|hé|eh|ehi|嘿|喂)$/.test(t)) t = ''; }
   return [lang === 'en' ? plain(t) : t, called];
 };
 /* ---------- common sense ---------- */
@@ -281,6 +280,7 @@ function sense(t, c, dry) {
 const topicOf = (t) => subjects(t)[0];
 // The answer to its own question, joined to what was asked first.
 function settle(t, c) {
+  if (pend.join) { const t2 = `${pend.join} ${t}`; pend = null; return both(t2, c) ?? route(t2, c); }
   const p = pend, cmd = PACKS[lang]?.find(t), said1 = typeof cmd === 'string' ? cmd : t; pend = null;
   if (p.slot) { const own = PACKS[lang] && route(t, c); if (own) return own; if (/^(no|nothing|never ?mind|forget it|stop)\b/.test(said1)) return null; const o = SLOTS[p.slot](said1); return o ? direct(o, c) : null; }
   if (/^(no|neither|none|nothing|never ?mind)\b/.test(said1) && !subjects(said1).length) return p.list ? back('Okay. What do you need, then?', { mean: '' }) : null;
@@ -295,6 +295,21 @@ function settle(t, c) {
   // a short answer names the thing; the first request says what to do with it
   if (all.length && t.split(' ').length < 5) return direct(order(all[0], `${p.mean} ${said1}`), c);
   return null;
+}
+// Questions people ask everywhere, and what they say about how they are. "I'm fine" also counts right after "And you?".
+function everyday(t, c, dry) {
+  if (lang === 'en' && fine(t)) return dry || { soft: true, say: OPEN.same[0] };
+  let e = EVERYDAY.find((x) => x.en.test(t) && !(x.inside && c?.out));
+  if (!e && (/^((i'?m|i am|im|i feel|i'?ve been|feeling|me too|my (day|night|week|weekend|morning|evening) (was|is|has been)|i had|i'?ve had|today was|it'?s been a)\b)/.test(t) || (ask === 'mood' && !/^(can|could|would|will|tell|what|where|who|when|why|how|do|does|did|play|open|turn|show|give|let|sing|set)\b/.test(t))) && t.split(' ').length < 14) e = FEEL.find((x) => x.en.test(t));
+  if (!e) return null; if (dry) return true;
+  return { soft: !e.leave, do: e.leave && 'bye', mood: e.mood, then: e.then, say: pick(e.cmd, e.say.map((x) => x[0])) };
+}
+const fine = (t) => BACK[lang].test(lang === 'en' ? t : flat(t).replace(lang === 'zh' ? / /g : /^ /, '')); // "I'm fine, and you?"
+// "Hi, how are you? Tell me a joke." gives ['how' and so on, the rest]. See OPENERS.
+const opener = (t) => { if (game) return null; const x = lang === 'en' ? t : flat(t); for (const [k, re] of OPENERS[lang]) { const m = x.match(re); if (m) { const rest = x.slice(m[0].length).trim(); if (rest) return [k, rest, m[0].length]; } } return null; };
+function both(t, c) {
+  const o = opener(t); if (!o) return null; const [k, rest] = o, more = both(rest, c), r = more ?? route(rest, c) ?? (rest.split(' ').length > 3 || lang === 'zh' ? answer(rest, c) : null);
+  return r && !(r.miss && k === 'hi' && rest.split(' ').length < 4) ? { ...r, first: [OPEN[k][0], ...(r.first ?? [])] } : null;
 }
 // Looks through the lists in order. With dry it only reports whether something matches.
 function direct(t, c, dry) {
@@ -311,6 +326,7 @@ function look(t, c, dry) {
     if (/^(please )?(open|go to|go on|start|launch|play)( on| from)? (youtube|spotify)( music)?$/.test(t)) return dry || back('Which artist?', { slot: 'artist' });
   }
   t = t.replace(/\b(an? hour and a half)\b/, '90 minutes').replace(/\bhalf an? hour\b/, '30 minutes').replace(/\ba (couple|few) (of )?minutes\b/, '3 minutes').replace(/(timer|alarm)( for)? (\d+)$/, '$1 for $3 minutes');
+  { const r = everyday(t, c, dry); if (r) return dry || solemn(r, t); }
   { const r = sense(t, c ?? {}, dry); if (r) return dry || solemn(r, t); }
   if (/\btime\b.*\b(five|ten|\d+)? ?(second|minute|hour)/.test(t)) t = t.replace(/\btime\b/, 'timer');
   const short = t.replace(/^((oh|well|so|but|and|um+|uh+|ah+|hmm+|please) )+/, '');
@@ -337,14 +353,16 @@ function solemn(r, t) {
 // One guess at what was said, in the language being spoken.
 function route(t, c) {
   if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(t)) { language('zh'); return { do: 'lang', to: 'zh', say: PACKS.zh.hello }; }
-  for (const [to, re] of SWITCH) if (to !== lang && re.test(t) && !/\b(play|music|songs?|joue|mets|metti|suona)\b/.test(t)) { language(to); return { do: 'lang', to, say: PACKS[to]?.hello ?? 'English it is. I am listening.' }; }
+  for (const [to, re] of SWITCH) if (to !== lang && re.test(t) && !/\b(play|music|songs?|joue|mets|metti|suona)\b/.test(t)) { language(to); { const r = to !== 'en' && both(t, c); if (r) return { ...r, lang: to }; } return { do: 'lang', to, say: PACKS[to]?.hello ?? 'English it is. I am listening.' }; }
   if (game) { const p = PACKS[lang], g = p?.game?.(t) ?? t, f = g === t && p?.find(t); const r = f && !/^(okay|yes|no|wow|haha|another)/.test(f) ? null : play(g); if (r) return r; game = null; }
   if (ask === 'name') { ask = ''; const m = t.match(/^(?:i'?m|i am|it'?s|this is|je suis|moi c'est|je m'appelle|nitwa|ndi|sono|mi chiamo|我是|我叫)?\s*([a-zà-ÿ'\u4e00-\u9fff-]{2,20})(?: [a-zà-ÿ'-]{2,20})?$/); if (m && !direct(t, c, true) && !PACKS[lang]?.find(t)) return callYou(m[1]); }
   const p = PACKS[lang]; if (!p) return direct(t, c);
+  if (fine(t)) return { soft: true, say: OPEN.same[0] };
+  if (ask === 'mood' && /^(ca va( bien)?|tutto bene|ni amahoro)$/.test(flat(t))) return direct('i feel good', c);
   const f = p.find(t); return f ? typeof f === 'string' ? direct(f, c) : f : null;
 }
 function finish(r, t, c) {
-  bored = 0;
+  bored = 0; ask = r.mood ? 'mood' : ask === 'mood' ? '' : ask; after = /[?？]$/.test(r.say ?? '') ? r.then ?? '' : '';
   if (r.do === 'go') { const o = offer; offer = null; return finish(direct(o, c) ?? { soft: true, say: 'I am here.' }, o, c); }
   if (r.do === 'redo') return finish(direct(again, c) ?? { soft: true, say: T.AGAIN }, again, c);
   if (!r.soft) { offer = null; if (r.k) { topic = r.k; since = Date.now(); again = /^(joke|fact|riddle|quiz|rwanda|rap|rps|verse)$/.test(r.k) ? { verse: 'another bible verse', joke: 'tell me a joke', fact: 'tell me a fun fact', riddle: 'give me a riddle', quiz: 'quiz', rwanda: 'tell me about rwanda', rap: 'rap for me', rps: 'rock paper scissors' }[r.k] : t; } else topic = 'other'; }
@@ -355,16 +373,31 @@ function finish(r, t, c) {
 // What people often ask, for recognising an order that was heard slightly wrong.
 const PHRASES = ['tell me a joke', 'tell me a fun fact', 'play some rap', 'play some music', 'play some gospel', 'play rwandan music', 'play some afrobeats', 'stop the music', 'next song', 'what time is it', 'what day is it', 'what is the weather', 'will it rain tomorrow', 'open the glass', 'open', 'go back inside', 'flashlight on', 'flashlight off', 'take a photo with me', 'look at me', 'status report', 'give me a riddle', 'start a quiz', 'rock paper scissors', 'tell me about rwanda', 'who are you', 'who made you', 'what can you do', 'how are you', 'show me your car site', 'show me your other work', 'rap for me', 'set a timer for five minutes', 'knock on the glass', 'make your eyes red', 'speak french', 'speak kinyarwanda', 'thank you', 'goodbye', 'repeat that', 'tell me about gorillas', 'stop listening', 'motivate me', 'tell me a story', 'tell me a secret'];
 
-// How sure are we that the visitor has finished? 'name' and 'sure' can be answered at once, 'more' may still grow.
+// Has the visitor finished? The answer says how long to wait for more words:
+// quick (a short order), short (an answer in a game), sure (a whole sentence), more (it may go on), name (only the name),
+// none (we do not understand it yet) and open (it stops in the middle, like "can you tell me").
+const unfinished = (t) => {
+  const p = PACKS[lang]; if (p?.whole(t)) return false;
+  if (!p && /^(what|where|who|which|how)\b.* (from|about|to|for|with|like|of|at)$/.test(t) && t.split(' ').length > 3) return false;
+  return OPEN_END[lang].test(p ? flat(t) : t);
+};
 export function ready(raw) {
   const [t] = clean(raw);
   if (!t) return 'name';
-  if (game || ask) return 'sure';
-  if (pend) return 'more';
-  if (SWITCH.some(([, re]) => re.test(t))) return 'sure';
-  const p = PACKS[lang]; if (p) { const f = p.find(t); return !f ? 'none' : typeof f === 'string' && /^(play|timer|weather)|^set a timer/.test(f) ? 'more' : 'sure'; }
+  if (game) return 'short';
+  const o = opener(t); if (o) { const k = unfinished(o[1]) ? 'open' : lang === 'en' && !direct(o[1], {}, true) ? 'none' : 'more'; return k; }
+  if (lang === 'en' && QUICK.test(t)) return 'quick';
+  if (fine(t)) return 'sure';
+  if (/^(what|why|how|who|where|when)$/.test(t)) return 'more';
+  if (unfinished(t)) return 'open';
+  if (ask === 'name') return 'sure';
+  if (pend || ask || after) return 'more';
+  if (/^(hi|hello|hey|yo|good (morning|afternoon|evening|day))( there)?$/.test(t)) return 'more';
+  for (const [, re] of SWITCH) if (re.test(t)) return /french|fran|kinya|ital|chin|mandar|engl|angl|ingl|文|语/i.test(t) ? 'sure' : 'more';
+  const p = PACKS[lang];
+  if (p) { const f = p.find(t); if (!f) return 'none'; if (typeof f !== 'string') return 'sure'; if (QUICK.test(f) && p.whole(t)) return 'quick'; return /^(play|timer|weather|hello)|^set a timer/.test(f) || EVERYDAY.some((e) => e.mood && e.cmd === f) ? 'more' : 'sure'; }
   if (!direct(t, {}, true)) return 'none';
-  return /^(opens?|stop|next|play|time|what|look|why|how|good|one|no|yes)$|\d|\b(play|put on|listen|name is|call me|say|repeat|timer|times|plus|minus|divided|over|and|the|a|to|for|by|my|your|with|about|on|in|of|is|weather)$|\b(play|put on|say|repeat|timer|my name|weather)\b/.test(t) ? 'more' : 'sure';
+  return EVERYDAY.some((e) => e.mood && e.en.test(t)) || /^(play|time|look|good|one|no|yes|i'?m|i am|i feel|my)\b|\d|\b(play|put on|listen|name is|call me|say|repeat|timer|weather)\b|\b(is|on|in|by)$/.test(t) ? 'more' : 'sure';
 }
 
 const MEAN = ['What do you mean?', 'I did not follow that. What do you need?', 'Say it another way. I am listening.'];
@@ -375,7 +408,10 @@ export function answer(raw, c, others = []) {
   const guesses = [t, ...others.map((o) => clean(o)[0]).filter((o) => o && o !== t)];
   const second = !!pend?.again; if (pend && !game) for (const g of guesses) { const p = pend, r = settle(g, c); if (r) return finish(r, g, c); pend = p; }
   pend = null;
+  if (after && !game) { const l = after; after = ''; if (t.split(' ').length < 6 && t.length < 40 && !unfinished(t) && !opener(t) && !(PACKS[lang] ? PACKS[lang].find(t) : direct(t, {}, true))) return finish({ soft: true, say: l }, t, c); }
+  for (const g of guesses) { const r = both(g, c); if (r) return finish(r, g, c); }
   for (const g of guesses) { const r = route(g, c); if (r) return finish(r, g, c); }
+  if (unfinished(t)) return { ...back('Go ahead.', { join: t }), miss: true };
   // something close to an order we know
   const p = PACKS[lang], list = p ? p.phrases : PHRASES.map((x) => [x, x]); let best = null, runner = null, top = 0, next = 0;
   for (const g of guesses) for (const [heard, cmd] of list) { const n = near(g, heard); if (n > top) { if (best && best[1] !== cmd) [next, runner] = [top, best]; top = n; best = [heard, cmd]; } else if (n > next && best[1] !== cmd) { next = n; runner = [heard, cmd]; } }

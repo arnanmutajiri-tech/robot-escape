@@ -3,6 +3,7 @@ import fs from 'fs';
 import { NAME } from '../src/name.js';
 import { VERSES } from '../src/verses.js';
 import { NAMES } from '../src/sense.js';
+import { EVERYDAY, FEEL, OPEN } from '../src/everyday.js';
 import { PACKS } from '../src/lang.js';
 import { QUIZ, CAPITALS } from '../src/talkdata.js';
 const en = [], add = (...a) => en.push(...a);
@@ -10,6 +11,7 @@ for (const f of ['mind.js', 'talk.js', 'talkdata.js', 'rwanda.js', 'slang.js']) 
   if (row.trim().startsWith('//')) continue;
   for (const [, , t] of row.matchAll(/(['"])((?:(?!\1)[^\\]|\\.)*?[.?!])\1/g)) if (/^[A-Z0-9]/.test(t) && !t.replace('{N}', '').includes('{') && t.length > 2) add(t.replaceAll("\\'", "'"));
 }
+for (const x of [...[...EVERYDAY, ...FEEL].flatMap((e) => e.say), ...Object.values(OPEN)]) add(x[0]);
 const nums = (n) => Array.from({ length: n }, (_, i) => String(i)), list = (t) => t.split(' ');
 for (const c of list('Red Blue Green Gold Yellow Purple Pink White Orange')) add(`${c}. It suits me.`);
 add('Good morning.', 'Good afternoon.', 'Good evening.', 'Any time.', 'Until next time.', 'Yes?', 'Hello. What do you need?');

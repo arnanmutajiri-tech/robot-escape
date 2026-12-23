@@ -4,8 +4,9 @@ import fr from './lang/fr.js';
 import rw from './lang/rw.js';
 import it from './lang/it.js';
 import zh from './lang/zh.js';
+import { phrasesOf, linesOf } from './everyday.js';
 
-const flat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/['’`-]/g, ' ').replace(/\s+/g, ' ').trim();
+export const flat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/['’`-]/g, ' ').replace(/\s+/g, ' ').trim();
 // Spelling reduced to rough sounds, so accents and small mistakes still match.
 const sound = (t) => flat(t).replace(/[^\p{L}\d]/gu, '').replace(/ph/g, 'f').replace(/th/g, 't').replace(/sh|ch|cy|sch/g, 's').replace(/ck|qu|q|c(?![iey])/g, 'k').replace(/x/g, 'ks').replace(/[zc]/g, 's').replace(/[vw]/g, 'b').replace(/p/g, 'b').replace(/d/g, 't').replace(/g/g, 'k').replace(/l/g, 'r').replace(/h/g, '').replace(/[ey]/g, 'i').replace(/u/g, 'o').replace(/(.)\1+/g, '$1');
 export function near(a, b) {
@@ -16,7 +17,9 @@ export function near(a, b) {
 }
 // orders: [English order, "phrase|phrase|=only when it is all that was said"]. args: [regex, match => order], tried first.
 function pack(p) {
+  p.orders = [...phrasesOf(p.code), ...p.orders]; Object.assign(p.say, linesOf(p.code));
   const list = p.orders.flatMap(([cmd, all]) => all.split('|').map((x) => x[0] === '=' ? [flat(x.slice(1)), cmd, true] : [flat(x), cmd])).sort((a, b) => b[0].length - a[0].length);
+  const all = new Set(list.map((x) => x[0])); p.whole = (t) => all.has(flat(t)); // a phrase we know from start to end
   p.find = (raw) => {
     const t = flat(raw); for (const [re, f] of p.args) { const m = t.match(re); if (m) { const r = f(m, t); if (r) return r; } }
     for (const [x, cmd, only] of list) if (only ? t === x : p.dense ? t.includes(x) : ` ${t} `.includes(` ${x} `)) return cmd;

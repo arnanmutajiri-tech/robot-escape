@@ -41,9 +41,11 @@ export function initTalk(R) {
   const ios = +(navigator.userAgent.match(/Version\/(\d+)/)?.[1] ?? 99), careful = apple && ios > 26, android = /Android/.test(navigator.userAgent), phone = apple || android;
   const KEY = 'arnan-mic', keep = (v) => { try { v ? localStorage.setItem(KEY, '1') : localStorage.removeItem(KEY); } catch { /* private mode */ } }, kept = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
   let local = false; try { SR?.available?.({ langs: ['en-US'], processLocally: true }).then((x) => { local = x === 'available' && /^en-US$/i.test(navigator.language); }).catch(() => {}); } catch { /* older browsers */ }
+  // The pieces of one sentence. After a pause the browser starts a new piece; Android repeats the earlier words in it.
+  const joined = (l) => l.reduce((o, x) => { const p = o.at(-1); if (p && x.toLowerCase().startsWith(p.toLowerCase())) o[o.length - 1] = x; else if (x) o.push(x); return o; }, []).join(' ').replace(/\s+/g, ' ').trim();
   const pill = $('#ear');
   const ear = {
-    on: false, rec: null, ear: 0, until: 0, held: false, text: '', act: 0, fails: 0, idle: 0, armed: false,
+    on: false, rec: null, ear: 0, until: 0, held: false, text: '', act: 0, carry: '', rounds: 0, waits: false, due: 0, loudAt: 0, floor: .02, fails: 0, idle: 0, armed: false,
     awake() { return Date.now() < this.until; },
     wake(ms = 9000) { this.until = Date.now() + ms; clearTimeout(this.doze); this.doze = setTimeout(() => state(), ms + 30); },
     async start() { // from a tap, or by itself when the browser already remembers the permission
@@ -51,14 +53,18 @@ export function initTalk(R) {
       this.on = true; this.armed = false; this.fails = 0; this.slept = false; keep(true); voice.unlock(); if (!touch) await voice.hear(); state(); return true;
     },
     stop(forget = true) { this.on = false; this.until = 0; this.armed = false; clearTimeout(this.act); if (forget) keep(false); this.pause(); voice.deaf(); state(); },
-    pause() { clearTimeout(this.act); clearTimeout(this.again); const x = this.rec; if (!x) return; if (careful) { x.mute = true; return; } this.rec = null; x.onend = x.onresult = x.onerror = null; try { x.abort(); } catch { /* already over */ } },
-    after() { if (this.on) { if (!this.sleepy) this.wake(); this.sleepy = false; careful && voice.clip ? voice.hush(() => this.open()) : this.open(); } },
+    pause() { clearTimeout(this.act); this.waits = false; this.carry = ''; clearTimeout(this.again); const x = this.rec; if (!x) return; if (careful) { x.mute = true; return; } this.rec = null; x.onend = x.onresult = x.onerror = null; try { x.abort(); } catch { /* already over */ } },
+    after() { if (this.on) { if (careful && this.rec) this.rec.mute = false; if (!this.sleepy) this.wake(); this.sleepy = false; careful && voice.clip ? voice.hush(() => this.open()) : this.open(); } },
     open() {
       if (!this.on || this.rec || R.speaking || document.hidden || this.held || (careful && playing())) return;
-      const x = this.rec = new SR(), born = Date.now(); let failed = ''; this.text = '';
+      const x = this.rec = new SR(), born = Date.now(); let failed = ''; this.text = ''; this.whole = this.awake();
       const now = language(); x.lang = now !== 'en' ? PACKS[now].speech[Math.min(this.ear, PACKS[now].speech.length - 1)] : /^en/i.test(navigator.language) ? navigator.language : 'en-US'; x.interimResults = true; x.continuous = !careful; x.maxAlternatives = 5;
       if (local && now === 'en') { x.processLocally = true; try { x.phrases = [NAME, `hey ${NAME}`, 'Arnan', 'hey Arnan'].map((n) => new SpeechRecognitionPhrase(n, 8)); } catch { /* not supported */ } }
-      x.onresult = (e) => { if (x.mute || R.speaking) return; this.fails = 0; const l = [...e.results], t = (android ? l.slice(-1) : l.slice(-3)).map((y) => y[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); const last = l[l.length - 1], head = last[0].transcript.trim(); this.take(t, last.isFinal, [...last].slice(1).map((y) => t.endsWith(head) ? t.slice(0, t.length - head.length) + y.transcript.trim() : y.transcript.trim())); };
+      x.onresult = (e) => {
+        const l = [...e.results]; let t = joined(l.slice(-8).map((y) => y[0].transcript.trim()));
+        if (x.mute || (careful && R.speaking)) { x.past = t.split(' ').length; return; } if (R.speaking) return; this.fails = 0;
+        if (x.past) { t = t.split(' ').slice(x.past).join(' '); if (t) this.take(t, l.at(-1).isFinal); return; } // an iPhone session that ran on while it spoke: only the new words count
+        const last = l[l.length - 1], head = last[0].transcript.trim(); this.take(t, last.isFinal, [...last].slice(1).map((y) => t.endsWith(head) ? t.slice(0, t.length - head.length) + y.transcript.trim() : y.transcript.trim())); };
       x.onerror = (e) => { failed = e.error; };
       x.onend = () => {
         if (this.rec === x) this.rec = null; if (!this.on) return state();
@@ -67,8 +73,11 @@ export function initTalk(R) {
           const wasTap = Date.now() - this.tapped < 30000; this.stop(failed !== 'network'); if (!wasTap) return;
           return say(failed === 'not-allowed' ? 'I need the microphone to hear you. You can also type.' : failed === 'network' ? 'This browser cannot turn speech into text. Type to me instead.' : 'I cannot hear anything here. Type to me instead.');
         }
-        if (this.queued) { const q = this.queued; this.queued = null; return this.fire(q); }
-        if (R.speaking) return;
+        if (this.queued) {
+          const q = this.queued; this.queued = null; if (!/open|more|name/.test(q[2]) || ++this.rounds > 3) return this.fire(q);
+          this.carry = q[0]; this.act = setTimeout(() => this.fire(q), q[2] === 'open' ? 4500 : 1500); // there may be more to come: listen once more
+        }
+        if (R.speaking) return; if (this.waits) this.carry = this.text;
         state();
         if (careful) { if (Date.now() - this.idle > 300000) { this.slept = true; return this.stop(false); } return void voice.hush(() => this.open()); }
         this.again = setTimeout(() => this.open(), failed === 'network' ? 1500 : Date.now() - born < 1200 ? 900 : 60);
@@ -76,24 +85,33 @@ export function initTalk(R) {
       try { x.start(); } catch { this.rec = null; this.again = setTimeout(() => this.open(), 600); }
       state();
     },
-    // Decide as soon as the words make sense, instead of waiting for the browser to call the sentence finished.
+    // Waits until the visitor has really stopped, then answers the whole sentence. How long depends on what was heard so
+    // far: "stop" is complete, "can you tell me" is not. Every new word starts the wait again.
     // others are the browser's next best guesses, which often hold the right words for an accent.
     take(t, final, others = []) {
-      const called = (x) => { WAKE.lastIndex = 0; let m, i = -1; while ((m = WAKE.exec(x))) i = m.index; return i; };
+      const called = (x, last) => { WAKE.lastIndex = 0; let m, i = -1; while ((m = WAKE.exec(x))) { i = m.index; if (!last) break; } return i; };
+      if (!this.awake()) this.whole = false;
       let at = called(t); if (at < 0 && !this.awake()) { const o = others.find((x) => called(x) >= 0); if (!o) return; t = o; at = called(o); }
-      const cut = (x) => { const i = called(x); return (i < 0 ? x : x.slice(i)).trim(); };
-      let raw = cut(t), kind = ready(raw); others = others.map(cut); if (kind === 'none') { const o = others.find((x) => /sure|more/.test(ready(x))); if (o) { others = [raw, ...others]; raw = o; kind = ready(o); } } this.idle = Date.now();
+      const cut = (x) => { const i = this.whole ? -1 : called(x, !this.awake()); return `${this.carry} ${i < 0 ? x : x.slice(i)}`.trim(); };
+      let raw = cut(t), kind = ready(raw); others = others.map(cut); if (kind === 'none') { const o = others.find((x) => /sure|more|quick/.test(ready(x))); if (o) { others = [raw, ...others]; raw = o; kind = ready(o); } } this.idle = Date.now();
       if (at >= 0 && !this.perked) { this.perked = true; R.perk(); if (!R.open) show(true, true); }
       if (at < 0 && kind === 'none' && raw.split(' ').length < 2) return;
       this.wake(); heard.textContent = raw; state();
+      const fresh = raw.split(' ').length !== this.text.split(' ').length, now = Date.now();
       if (raw === this.text && !final) return;
       this.text = raw; clearTimeout(this.act);
-      if (careful) { this.queued = [raw, others]; return; } // answered when the session closes by itself
-      const ms = (final ? { sure: 40, name: 380, more: 420, none: 450 } : { sure: 260, name: 480, more: 800, none: 1300 })[kind];
-      this.act = setTimeout(() => this.fire([raw, others]), ms);
+      if (careful) { this.queued = [raw, others, kind]; return; } // answered when the session closes by itself
+      const ms = { quick: 350, short: 700, sure: 1000, name: 1700, more: 1500, none: 1700, open: 3000 }[kind];
+      // the browser's final version comes after a silence of its own, so it does not start the wait from zero
+      if (!final) this.due = now + ms; else this.due = kind === 'open' ? now + ms : Math.max(now + 80, fresh ? now + ms * .6 : Math.min(this.due, now + ms));
+      this.waits = true; this.late = this.due + 2500; this.settle([raw, others]);
     },
-    fire([raw, others]) { this.perked = false; reply(raw, true, others); },
+    // Still hearing a voice when the time is up, on computers where the microphone level is known: wait for the words.
+    settle(q) { this.act = setTimeout(() => { if (Date.now() < this.late && !playing() && Date.now() - this.loudAt < 350) { this.due = Date.now() + 250; return this.settle(q); } this.fire(q); }, Math.max(0, this.due - Date.now())); },
+    level() { const v = voice.mic(); if (!v) return; this.floor = Math.min(v, this.floor * 1.03 + .0004); if (v > Math.max(.1, this.floor * 3)) this.loudAt = Date.now(); },
+    fire([raw, others]) { clearTimeout(this.act); this.waits = false; this.queued = null; this.rounds = 0; this.carry = ''; this.perked = false; reply(raw, true, others); },
   };
+  setInterval(() => { if (ear.waits) ear.level(); }, 80);
   function state() {
     const s = R.speaking ? 'speaking' : ear.rec && ear.on ? (ear.awake() ? 'listening' : 'standby') : ear.rec ? 'closing' : 'off';
     chat.dataset.state = s; tune.volume(s === 'speaking' || s === 'listening' ? 14 : loud); R.listening = s === 'listening';
@@ -134,6 +152,7 @@ export function initTalk(R) {
     const a = act ?? answer(text, { out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd }, others); const n = ++busy; ear.held = false;
     if (!a) return;
     if (a.miss) { misses = Date.now() - missed < 30000 ? misses + 1 : 1; missed = Date.now(); if (spoken && misses > 2) { ear.until = 0; return state(); } } // probably not talking to us
+    if (a.lang) { voice.tongue(a.lang); ear.ear = 0; voice.unlock(); voice.load(); tongues(); }
     if (a.g) R.gesture(a.g);
     if (a.link) work.hidden = false;
     beat.stop();
@@ -185,6 +204,7 @@ export function initTalk(R) {
       case 'bye': ear.sleepy = true; break;
     }
     if (tune.on && tune.cold() && /play|next|search/.test(a.do) && $('#yt').hidden) { line = 'Click once, and it plays.'; v = null; }
+    if (a.first && !quiet) { v = [...a.first, ...(v ?? [line])]; line = `${a.first.map(tr).join(' ')} ${tr(line)}`; } // the greeting got its own answer
     const mine = await say(line, v ?? undefined, a.own, quiet); if (n !== busy) return;
     if (mine) await then?.();
     if (a.do === 'bye' && !ear.on) show(false);

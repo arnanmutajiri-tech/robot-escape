@@ -49,6 +49,10 @@ For accents it looks at the recogniser's other guesses and at words that sound a
 
 There is no AI service behind it: the answers are rules in `src/`. Speech recognition is the browser's own, and some browsers send the sound to Apple or Google for it. Its voice is a set of recordings made once with `tools/voice.py`; iPhones use the phone's own voice where it has a male one. The site stores your name, your language and a note that you turned the microphone on, only on your device. Camera pictures stay on the device. Music plays in YouTube's official player.
 
+### When it answers
+
+Max waits until the visitor has stopped, then answers the whole sentence. The wait starts again with every new word: about a third of a second after a short order like "stop", 1 second after a full sentence, 1.5 seconds when more may follow, and 3 seconds when it stops in the middle ("can you tell me"). The times are in `ear.take` in `src/talk.js`, the rules in `ready` in `src/mind.js`. iPhones end a listening session by themselves, so there Max opens one more session when the sentence sounds unfinished. "Hi Max, how are you? Tell me a joke" gets an answer to both parts.
+
 ### Songs outside the list
 
 `site/api/song.mjs` is a small Vercel function that asks YouTube's official search (YouTube Data API v3).

@@ -9,7 +9,7 @@ export default {
     [/(\d+) ?(\+|guteranya|x|\*|gukuba|-|gukuramo) ?(\d+)/, (m) => `${m[1]} ${{ '+': 'plus', guteranya: 'plus', x: 'times', '*': 'times', gukuba: 'times' }[m[2]] ?? 'minus'} ${m[3]}`],
     [/ikirere|imvura|ubushyuhe|ubukonje/, (m, t) => `weather${/ejo/.test(t) ? ' tomorrow' : ''}${t.match(/\b(?:i|mu) (kigali|musanze|huye|rubavu|karongi|rusizi|nyagatare|paris|nairobi)/)?.[1] ? ` in ${t.match(/\b(?:i|mu) (kigali|musanze|huye|rubavu|karongi|rusizi|nyagatare|paris|nairobi)/)[1]}` : ''}`],
     [/(?:nitwa|izina ryanjye ni) ([a-z-]{2,20})/, (m) => `my name is ${m[1]}`],
-    [/umutuku|ubururu|icyatsi|umuhondo|umweru/, (m) => `make your eyes ${COLOUR[m[0]]}`],
+    [/\b(?:umutuku|ubururu|icyatsi|umuhondo|umweru)\b/, (m) => `make your eyes ${COLOUR[m[0]]}`],
   ],
   orders: [
     // casual talk
