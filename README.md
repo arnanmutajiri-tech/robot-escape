@@ -89,6 +89,7 @@ Built with Three.js and Lenis. No trackers, no cookies, strict security headers 
 | `src/voice.js` | playing its voice |
 | `site/voice/` | the recordings |
 | `site/api/song.mjs` | the YouTube search, on the server |
+| `src/everyday.js` | everyday questions and answers in five languages, and the words that mean a sentence is not finished |
 | `src/music.js` | the song list and the player |
 | `src/sound.js` | the sounds and the drum machine |
 | `tools/voice.py`, `tools/lines.mjs` | record its lines; run again after changing any spoken line |
