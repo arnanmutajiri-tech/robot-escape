@@ -30,7 +30,8 @@ export const think = {
   asks: (t, l) => (ASKS[l].test(l === 'en' ? t : flat(t)) || l !== 'en' && ASKS.en.test(t)) && words(t) > 1.4,
   big: (t, l) => l === 'en' && BIG.test(t),
   // "Why?" or "make it shorter", soon after one of its answers
-  follows: (t) => Date.now() - noted < 120000 && MORE.test(flat(t)) && words(t) < 4.5 && !/^how (?!come|so)/.test(t) || Date.now() - at < (/lesson|lecon|lezione|isomo|课/.test(flat(t)) ? 1800000 : 120000) && MORE.test(flat(t)) && words(t) < 12,
+  follows: (t) => think.after(t) || Date.now() - at < (/lesson|lecon|lezione|isomo|课/.test(flat(t)) ? 1800000 : 120000) && MORE.test(flat(t)) && words(t) < 12,
+  after: (t) => Date.now() - noted < 120000 && MORE.test(flat(t)) && words(t) < 4.5 && !/^how (?!come|so)/.test(t),
   forget() { past = []; at = noted = 0; },
   // An answer Max knew by heart, so "why?" or "tell me more" can go on from there.
   note(q, say) { past = [...past, [q.slice(0, 700), say]].slice(-3); noted = Date.now(); },

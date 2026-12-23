@@ -199,4 +199,6 @@ export function life(t, l) {
   if (/^(?:what (?:is|are|does|causes?)|what'?s|define|explain|describe|who|when|where|why (?:is|are|do people))\b(?!.*\b(?:good|best|way to|manners|i|my|me)\b)/.test(s)) return; // a question about the subject itself
   return LIFE.find((e) => e.en.test(s))?.say[0];
 }
-export const lifeLines = (l) => { const i = ['en', 'fr', 'rw', 'it', 'zh'].indexOf(l); return Object.fromEntries(LIFE.filter((e) => e.say[i]).map((e) => [e.say[0], e.say[i]])); };
+// "Why?" after one of these answers, when the model is not there to go on.
+export const REST = ['That is what I know by heart. Someone close to you can help with the rest.', 'C’est ce que je sais par cœur. Un proche peut t’aider pour la suite.', 'Ibyo ni byo nzi mu mutwe. Umuntu wawe wa hafi yagufasha ku bisigaye.', 'Questo è quello che so a memoria. Una persona vicina può aiutarti con il resto.', '我记得的就是这些。剩下的，身边的人可以帮你。'];
+export const lifeLines = (l) => { const i = ['en', 'fr', 'rw', 'it', 'zh'].indexOf(l); return Object.fromEntries([...LIFE.map((e) => e.say), REST].filter((s) => s[i]).map((s) => [s[0], s[i]])); };

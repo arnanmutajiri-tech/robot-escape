@@ -12,7 +12,7 @@ import { personal, LOCKED } from './personal.js';
 import { BIBLES, VERSES } from './verses.js';
 import { SUBJECTS, WISHES, IT, subjects, order, either } from './sense.js';
 import { think } from './think.js';
-import { life } from './life.js';
+import { life, REST } from './life.js';
 import { skills, worry } from './skills.js';
 import { calc, show } from './maths.js';
 export { NAME, CALLED, WAKE };
@@ -539,6 +539,7 @@ export function answer(raw, c, others = []) {
   // Everyday life: known by heart. A long story with its own details is better answered by the model, if it is there.
   if (!game && !think.grave(t) && !think.writes(t, lang) && (!calm || (lang === 'zh' ? t.length < 26 : t.split(' ').length < 15))) { const say = life(t, lang); if (say) { think.note(asked, tr(say)); return finish({ soft: true, say }, t, c); } }
   if (calm && ask !== 'name' && (think.big(t, lang) || think.follows(t))) return ponder();
+  if (!calm && !game && think.after(t)) return finish({ soft: true, say: REST[0] }, t, c);
   if (!game && !pend) for (const g of guesses) { const r = sums(g); if (r) return finish(r, g, c); }
   const second = !!pend?.again; if (pend && !game) for (const g of guesses) { const p = pend, r = settle(g, c); if (r) return finish(r, g, c); pend = p; }
   pend = null;
