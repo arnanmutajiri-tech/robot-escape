@@ -60,6 +60,7 @@ footer{right:var(--pad);bottom:calc(var(--pad)*.55 + env(safe-area-inset-bottom)
 #tap{margin:0 0 10px;font-size:14px;color:var(--gold,#e7b45a)}#chat:has(#tune:not([hidden])) #said{font-size:22px;min-height:1.2em}#chat:has(#tune:not([hidden])) #chips{display:none}#chat:has(#tune:not([hidden])) #ask{margin-top:12px}
 #ask{display:flex;border:1px solid #ffffff59;border-radius:4px;background:#0b0e15e6}#ask:focus-within{border-color:var(--gold)}
 #line{flex:1;min-width:0;background:none;border:0;color:inherit;font:inherit;padding:14px 16px;outline:0}#line::placeholder{color:var(--dim)}
+#langs{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:6px}#langs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);font-size:14px;padding:9px 0 5px;cursor:pointer}#langs button:hover{color:var(--ink)}#langs button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 #mic{display:flex;align-items:center;gap:8px;background:var(--gold);color:#140c00;border:0;font-weight:700;padding:0 18px 0 13px;min-height:50px;border-radius:3px 0 0 3px;cursor:pointer}
 #mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #mic[aria-pressed=true]{background:#ff5a45;color:#180200}

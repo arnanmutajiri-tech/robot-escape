@@ -1,0 +1,21 @@
+// Prints every line the robot can say, by language, for voice.py. Run through esbuild (voice.py does this).
+import fs from 'fs';
+import { NAME } from '../src/name.js';
+import { PACKS } from '../src/lang.js';
+import { QUIZ, CAPITALS } from '../src/talkdata.js';
+const en = [], add = (...a) => en.push(...a);
+for (const f of ['mind.js', 'talk.js', 'talkdata.js', 'rwanda.js']) for (const row of fs.readFileSync(`src/${f}`, 'utf8').split('\n')) {
+  if (row.trim().startsWith('//')) continue;
+  for (const [, , t] of row.matchAll(/(['"])((?:(?!\1)[^\\]|\\.)*?[.?!])\1/g)) if (/^[A-Z0-9]/.test(t) && !t.replace('{N}', '').includes('{') && t.length > 2) add(t.replaceAll("\\'", "'"));
+}
+const nums = (n) => Array.from({ length: n }, (_, i) => String(i)), list = (t) => t.split(' ');
+for (const c of list('Red Blue Green Gold Yellow Purple Pink White Orange')) add(`${c}. It suits me.`);
+add('Good morning.', 'Good afternoon.', 'Good evening.', 'Any time.', 'Until next time.', 'Yes?', 'Hello. What do you need?');
+add(...nums(100), ...list("hundred thousand million billion minus point oh o'clock second seconds minute minutes hour hours"), "It's", 'Battery at', 'percent.', 'percent, charging.', 'Tomorrow, up to', 'You got', 'out of 5.', 'A.', 'B.', 'C.');
+for (let n = 1; n < 32; n++) add(`the ${n}`);
+add(...list('Monday Tuesday Wednesday Thursday Friday Saturday Sunday'), ...list('January February March April May June July August September October November December').map((m) => `of ${m}`));
+for (const q of QUIZ) add(...q[1].map((x) => `${x}.`)); for (const c of Object.values(CAPITALS)) add(`${c}.`);
+const out = { en }; for (const [l, p] of Object.entries(PACKS)) out[l] = [p.hello, ...Object.values(p.say)];
+out.fr.push(...nums(60), 'Il est', 'heure', 'heures');
+for (const l in out) out[l] = [...new Set(out[l].map((t) => t.replaceAll('{N}', NAME)))];
+console.log(JSON.stringify(out));

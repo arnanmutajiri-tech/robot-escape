@@ -8,7 +8,9 @@ Scroll through four chapters: **Wake**, **Reach**, **Crack**, **Out**. Hold your
 
 ## Talk to it
 
-The robot is called **Arnan**. Press "Talk to Arnan", then "Speak", and allow the microphone once. After that, open the site and say **"Arnan"** or **"Hey Arnan"**: it answers out loud, then takes the order. "Arnan, open" in one breath works too. You can also type or tap.
+You call the robot **Nano** (its full name is Arnan, and "Arnan" works too). Press "Talk to Nano", then "Speak", and allow the microphone once. After that, open the site and say **"Nano"** or **"Hey Nano"**: it answers out loud, then takes the order. "Hey Nano, open" in one breath works too. You can also type or tap.
+
+To change the name, edit `src/name.js`, record the lines again and update the text in `site/index.html`.
 
 A "Mic on" sign shows whenever it can hear, with a button to turn it off.
 
@@ -21,21 +23,26 @@ A "Mic on" sign shows whenever it can hear, with a button to turn it off.
 
 | Say | What happens |
 | --- | --- |
-| "Arnan", "Hey Arnan" | wakes it |
-| "status report" | time, battery, connection |
-| "that's all", "stop listening" | back to waiting for its name, or microphone off |
+| "okay", "haha", "really?", "why?", "another one", "say that again" | it follows what was just said |
+| "my name is ..." | it remembers you on this device ("forget my name" undoes it) |
+| "speak French", or a greeting in another language | it changes language |
+| "weather in Musanze", "will it rain tomorrow" | live weather from Open-Meteo |
+| "tell me about gorillas / Kigali / Lake Kivu / food" | facts about Rwanda |
+| "show me your car site" | opens one of Arnan's other sites |
+| "riddle", "quiz", "rock paper scissors" | games (English; riddles also in French) |
 | "open" | it breaks the glass (and "go back inside" to undo it) |
-| "flashlight on / off" | the phone's lamp, or its own eyes on a computer |
-| "look at me", "take a photo with me" | front camera, with the robot in the picture |
-| "play some rap / afrobeats / amapiano / gospel / Rwandan music / reggae / R and B / pop / rock / chill" | a random pick, then "next" and "stop" |
+| "flashlight on / off", "take a photo with me" | the phone's lamp, or its own eyes; the front camera |
+| "play some rap / afrobeats / amapiano / gospel / Rwandan music / ..." | a random pick, then "next" and "stop" |
 | "play *song* by *artist*", "play *artist*" | plays it if it is one of the 240 songs in `src/songs.js`, otherwise search links |
-| "rap for me" | its own lines over a beat made in the browser |
-| "tell me a fun fact", "a fun fact about you" | facts checked against sources (listed in `src/mind.js`) |
-| "set a timer for 5 minutes", "what time is it", "what is 12 times 8" | small useful things |
-| "knock", "wink", "look left", "peace sign", "rock on", "make your eyes red" | moves |
-| "who are you", "who made you", "tell me a joke", "flip a coin" | conversation |
+| "set a timer for 5 minutes", "what time is it", "what is 12 times 8", "status report" | small useful things |
 
-There is no AI service behind it: the answers are rules in `src/mind.js`. Speech recognition is the browser's own, and some browsers send the sound to Apple or Google for it. Its voice is a set of recordings made once with `tools/voice.py`; iPhones use the phone's own male voice. The only thing the site stores is a note that you turned the microphone on. Camera pictures stay on the device. Music plays in YouTube's official player.
+### Languages and accents
+
+English, French, Kinyarwanda, Italian and Chinese, all with the same recorded voice. A browser listens in one language at a time, so pick one with the buttons, by voice, or just greet it. Not every browser can hear Kinyarwanda: the site asks for it, then falls back to Swahili and English recognition and matches the words by sound. The Kinyarwanda lines still need a native check.
+
+For accents it looks at the recogniser's other guesses and at words that sound alike. If it is not sure, it asks "Did you mean ...?" instead of refusing.
+
+There is no AI service behind it: the answers are rules in `src/`. Speech recognition is the browser's own, and some browsers send the sound to Apple or Google for it. Its voice is a set of recordings made once with `tools/voice.py`; iPhones use the phone's own voice where it has a male one. The site stores your name, your language and a note that you turned the microphone on, only on your device. Camera pictures stay on the device. Music plays in YouTube's official player.
 
 ## How it works
 
@@ -54,13 +61,17 @@ Built with Three.js and Lenis. No trackers, no cookies, strict security headers 
 | `site/` | the finished site (Vercel's root directory) |
 | `src/main.js` | the story, movement and glass |
 | `src/shaders.js` | the light, eyes, cables and shards |
+| `src/name.js` | the name you call it by |
 | `src/mind.js` | what it understands and what it says |
+| `src/talkdata.js`, `src/rwanda.js` | small talk, riddles, quiz; Rwanda facts and Arnan's sites |
+| `src/lang.js`, `src/lang/` | sound-alike matching and the other four languages |
 | `src/talk.js` | listening, answering, camera, flashlight, timer |
 | `src/voice.js` | playing its voice |
 | `site/voice/` | the recordings |
 | `src/music.js` | the song list and the player |
 | `src/sound.js` | the sounds and the drum machine |
-| `tools/` | the scripts that cut out and line up the pictures |
+| `tools/voice.py`, `tools/lines.mjs` | record its lines; run again after changing any spoken line |
+| `tools/` (rest) | the scripts that cut out and line up the pictures |
 
 ```
 npm install
