@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "A robot stuck behind your screen",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --target=es2020 --format=iife --outfile=site/js/main.js --legal-comments=linked"
+    "build": "esbuild src/main.js --bundle --minify --target=es2020 --format=iife --outfile=site/js/main.js --legal-comments=linked && node tools/bust.mjs"
   },
   "author": "",
   "license": "ISC",

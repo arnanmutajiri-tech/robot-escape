@@ -28,7 +28,7 @@ vec4 lightUp(vec4 c, vec4 s1, vec4 s2, float amb){
 
 export const headVert = `
 attribute vec2 a, dL, dR, dD; attribute vec2 squeeze;
-uniform float uYaw, uPit; uniform vec2 uCrop, uCropSize;
+uniform float uYaw, uPit, uTalk; uniform vec2 uCrop, uCropSize;
 varying vec2 vF, vL, vR, vD, vA, vS, vW;
 const float TH=.70;
 float turn(float x, float d, float t){            // true rotation about the neck, not a slide
@@ -41,6 +41,9 @@ void main(){
   p.x+=turn(a.x,dL.x,l)+turn(a.x,dR.x,r);
   p.y+=dL.y*sin(l*TH)/sin(TH)+dR.y*sin(r*TH)/sin(TH);
   p+=dD*uPit;
+  // the jaw plate drops while it speaks
+  float jw=smoothstep(845.,856.,a.y)*(1.-smoothstep(112.,150.,abs(a.x-1288.)-max(0.,a.y-930.)*-.35))*(1.-smoothstep(1010.,1060.,a.y)*.4);
+  p.y+=jw*uTalk*13.;
   vA=a; vS=squeeze;
   vF=(a-uCrop)/uCropSize; vL=(a+dL-uCrop)/uCropSize; vR=(a+dR-uCrop)/uCropSize; vD=(a+dD-uCrop)/uCropSize;
   vec4 w=modelMatrix*vec4((p.x-1288.)/1449.,(1433.-p.y)/1449.,0.,1.); vW=w.xy;
@@ -48,7 +51,7 @@ void main(){
 }`;
 
 export const headFrag = light + `
-uniform sampler2D tF,tL,tR,tD; uniform float uYaw,uPit,uLid,uEyeOn; uniform vec2 uGaze;
+uniform sampler2D tF,tL,tR,tD; uniform float uYaw,uPit,uLid,uWink,uTalk,uEyeOn; uniform vec2 uGaze;
 varying vec2 vF, vL, vR, vD, vA, vS;
 vec4 T(sampler2D t, vec2 u, float b){ return texture2D(t,vec2(u.x,1.-u.y),b); }
 vec4 views(float b, float wy, float wd){
@@ -57,9 +60,9 @@ vec4 views(float b, float wy, float wd){
   if(wd>0.) c=mix(c, T(tD,vD,b), wd);
   return c;
 }
-float ring(vec2 p, vec2 e, out float glow, out float lens){
+float ring(vec2 p, vec2 e, float lid, out float glow, out float lens){
   vec2 q=p-e;
-  float open=mix(33.,2.,uLid);
+  float open=mix(33.,2.,lid);
   lens=smoothstep(1.08,.86,length(vec2(q.x/68.,(q.y-(33.-open)*.35)/open)));
   vec2 c=q-uGaze*vec2(24.,11.);
   float d=length(c);
@@ -76,8 +79,10 @@ void main(){
   vec4 c=views(0.,wy,wd);
   vec4 o=lightUp(c,views(4.5,wy,wd),views(5.2,wy,wd),1.);
   float g1,g2,l1,l2;
-  float r1=ring(vA,vec2(1150.,551.),g1,l1), r2=ring(vA,vec2(1427.,551.),g2,l2);
-  float on=uEyeOn*(1.-uLid*.8);
+  float r1=ring(vA,vec2(1150.,551.),uLid,g1,l1), r2=ring(vA,vec2(1427.,551.),max(uLid,uWink),g2,l2);
+  float on=uEyeOn*(1.-uLid*.8); r2*=1.-uWink; g2*=1.-uWink*.9;
+  float mouth=exp(-pow((vA.y-850.)/3.4,2.))*(1.-smoothstep(60.,118.,abs(vA.x-1288.)))*uTalk;
+  o.rgb=mix(o.rgb,uEye*.62*o.a,clamp(mouth*1.2,0.,1.)); o.rgb+=uEye*.16*exp(-pow((vA.y-850.)/26.,2.))*(1.-smoothstep(60.,170.,abs(vA.x-1288.)))*uTalk*o.a;
   o.rgb+=uEye*(r1*l1+r2*l2)*1.25*on*c.a;
   o.rgb+=uEye*((g1*l1+g2*l2)*.42+(g1+g2)*.17)*on*c.a;
   gl_FragColor=o;
@@ -95,15 +100,15 @@ void main(){
 }`;
 
 export const handVert = `
-attribute vec2 a, d; uniform float uFist; varying vec2 vO, vC, vW;
+attribute vec2 a, d0, d1; uniform float uMix; varying vec2 vA, vB, vO, vW;
 void main(){
-  vec2 p=a+d*uFist; vO=a/vec2(980.,1389.); vC=(a+d)/vec2(980.,1389.);
+  vec2 p=a+mix(d0,d1,uMix), s=vec2(980.,1389.); vO=a/s; vA=(a+d0)/s; vB=(a+d1)/s;
   vec4 w=modelMatrix*vec4((p.x-548.)/1449.,(840.-p.y)/1449.,0.,1.); vW=w.xy;
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;
 export const handFrag = light + `
-uniform sampler2D tO,tC; uniform float uFist,uAlpha,uDim; varying vec2 vO, vC;
-vec4 H(float b){ vec2 o=vec2(vO.x,1.-vO.y), c=vec2(vC.x,1.-vC.y); return mix(texture2D(tO,o,b),texture2D(tC,c,b),smoothstep(.4,.72,uFist)); }
+uniform sampler2D tO,tC; uniform float uMix,uAlpha,uDim; varying vec2 vA, vB, vO;
+vec4 H(float b){ return mix(texture2D(tO,vec2(vA.x,1.-vA.y),b),texture2D(tC,vec2(vB.x,1.-vB.y),b),smoothstep(.36,.68,uMix)); }
 void main(){
   vec4 o=lightUp(H(0.),H(4.2),H(5.),uDim);
   float f=smoothstep(1.,.80,vO.y)*uAlpha;
@@ -162,7 +167,7 @@ void main(){
 }`;
 export const glassFrag = `
 precision highp float;
-uniform sampler2D tS; uniform vec3 uBack; uniform float uCrack,uShatter,uTouch,uTime,uAsp,uFlash; uniform vec2 uPalm2;
+uniform sampler2D tS; uniform vec3 uBack; uniform float uCrack,uShatter,uTouch,uTime,uAsp,uFlash; uniform vec2 uPalm2,uE1,uE2; uniform float uFlood;
 varying vec2 vUv; varying vec4 vE; varying float vOn, vFly; varying vec3 vRnd; varying vec2 vP;
 void main(){
   vec2 o=(vRnd.xy-.5)*vOn*(.010+.018*uCrack);
@@ -181,6 +186,7 @@ void main(){
   float r=length((vUv-.5)*vec2(1.,1.)); c*=1.-smoothstep(.45,.95,r)*.55;
   c*=mix(.42,1.,smoothstep(.0,.26,vUv.y));
   c+=vec3(1.,.86,.6)*uFlash*.9*exp(-dot(vP,vP)*2.);
+  if(uFlood>.001){ vec2 s=(vUv-.5)*vec2(uAsp,1.); float b=0.; for(int i=0;i<2;i++){ vec2 z=s-(i==0?uE1:uE2); float d=length(z); b+=exp(-d*d*260.)*1.6+exp(-d*7.)*.95+exp(-abs(z.y)*46.)*exp(-abs(z.x)*2.2)*.5+.17; } c+=vec3(1.,.985,.95)*b*uFlood; }
   float a=1.-smoothstep(.72,1.,vFly);
   c+=vFly*(1.-vFly)*.5*vRnd.z*vec3(1.,.9,.72);
   a*=mix(1.,.86,smoothstep(0.,.2,vFly));

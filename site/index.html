@@ -12,14 +12,15 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
-<script src="js/main.js" defer></script>
+<link rel="stylesheet" href="style.css?v=2b2100d3">
+<script src="js/main.js?v=363683fc" defer></script>
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
 <header>
   <h1><a href="#top" data-go="0">Fungura</a></h1>
-  <button id="sound" type="button" aria-pressed="false">Sound off</button>
+  <div class="top"><button id="sound" type="button" aria-pressed="false">Sound off</button>
+  <button id="talk" type="button" aria-expanded="false" aria-controls="chat">Talk to Arnan</button></div>
 </header>
 
 <main id="top">
@@ -33,7 +34,7 @@
   </section>
   <section class="say" id="crack">
     <h2>Crack</h2>
-    <p>Hold its palm. It has been waiting for this.</p>
+    <p>Hold its palm, or tell it: “Arnan, open.”</p>
   </section>
   <section class="say" id="out">
     <h2>Out</h2>
@@ -42,6 +43,33 @@
   </section>
 </main>
 <button id="palm" type="button" aria-label="Press and hold its palm to break the glass"><i></i><span id="mood">Hold</span></button>
+
+<section id="chat" aria-label="Talk to Arnan, the robot" data-state="off" inert>
+  <div id="lens" hidden>
+    <div class="view"><video playsinline muted autoplay></video><canvas></canvas><img alt="Your photo with the robot" hidden></div>
+    <div class="row"><button id="shoot" type="button">Take our photo</button><button id="keep" type="button" hidden>Save photo</button><button id="blind" type="button">Turn camera off</button></div>
+  </div>
+  <div id="tune" hidden>
+    <div class="tv"></div>
+    <div class="row"><span id="song"></span><button id="next" type="button">Next</button><button id="hold" type="button">Stop music</button></div>
+  </div>
+  <p id="heard"></p>
+  <p id="said" aria-hidden="true"></p>
+  <p id="live" class="sr" aria-live="polite"></p>
+  <a id="work" class="lnk" href="https://arnan-portfolio-phi.vercel.app" target="_blank" rel="noopener" hidden>Open Arnan's portfolio</a>
+  <p id="find" hidden><a id="yt" class="lnk" href="https://www.youtube.com" target="_blank" rel="noopener">YouTube</a><a id="sp" class="lnk" href="https://open.spotify.com" target="_blank" rel="noopener">Spotify</a></p>
+  <div id="chips">
+    <button id="lamp" type="button" aria-pressed="false">Flashlight</button><button type="button" data-say="take a photo with me">Photo together</button><button type="button" data-say="play some rap">Play some rap</button><button type="button" data-say="tell me a fun fact">Fun fact</button><button type="button" data-say="open">Open the glass</button><button type="button" data-say="what can you do">What can you do?</button>
+    <button type="button" class="x" data-say="rap for me">Rap for me</button><button type="button" class="x" data-say="tell me a joke">Tell me a joke</button><button type="button" class="x" data-say="play Rwandan music">Play Rwandan music</button><button type="button" class="x" data-say="what time is it">What time is it</button><button type="button" class="x" data-say="set a timer for 5 minutes">Set a timer for 5 minutes</button><button type="button" class="x" data-say="what is 12 times 8">What is 12 times 8</button><button type="button" class="x" data-say="make your eyes red">Make your eyes red</button><button type="button" class="x" data-say="thumbs up">Thumbs up</button><button type="button" class="x" data-say="peace sign">Peace sign</button><button type="button" class="x" data-say="rock on">Rock on</button><button type="button" class="x" data-say="knock">Knock</button><button type="button" class="x" data-say="wave">Wave</button><button type="button" class="x" data-say="wink">Wink</button><button type="button" class="x" data-say="who made you">Who made you</button>
+  </div>
+  <form id="ask">
+    <button id="mic" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span>Speak</span></button>
+    <label class="sr" for="line">Type to the robot</label>
+    <input id="line" type="text" autocomplete="off" enterkeyhint="send" maxlength="160" placeholder="Or type something">
+  </form>
+  <p class="foot"><b id="sign" role="status">Microphone off</b><span id="left"></span><button id="mute" type="button" aria-pressed="false">Mute</button><button id="shut" type="button">Close</button></p>
+  <p class="note">Your browser turns your voice into text and may use Apple's or Google's servers to do it. This site keeps nothing, and camera pictures stay on your device.</p>
+</section>
 
 <nav aria-label="Chapters">
   <a href="#wake" data-go="0" aria-current="step">Wake</a>
