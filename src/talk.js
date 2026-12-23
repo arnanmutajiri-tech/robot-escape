@@ -3,6 +3,7 @@ import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome, thought
 import { think, split } from './think.js';
 import { skills, argue, part, SIDES, WINNER } from './skills.js';
 import { sheet, el, initSheet } from './sheet.js';
+import { chef, read, cooking } from './chef.js';
 import { MENU } from './skilltext.js';
 import { PACKS } from './lang.js';
 import { ROUGH, BARE } from './name.js';
@@ -230,6 +231,18 @@ export function initTalk(R) {
         if (got.say) { const s = split(got.say, got.long); if (s.page) page(s.page); line = s.line ?? 'Done. It is on the screen, ready to copy.'; v = s.line ? null : [line]; thought(line, v ?? undefined); break; }
         if (got.error === 'limit' || got.error === 'slow') { more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); line = got.error === 'slow' ? 'One moment. You ask faster than I think.' : 'I have done all my deep thinking for today. This one I can only look up.'; break; }
         return reply(text, spoken, others, null, true); // no model: what it would have said on its own
+      }
+      case 'cook': {
+        const run = (k) => { busy++; voice.unlock(); voice.stop(); if (chef.on) reply('', false, null, { do: 'cook', step: k }); }, open = (d) => { skills.end(); skills.begin('chef'); return chef.begin(d, language(), run, () => skills.end()); };
+        if (a.step) { const x = chef.do(a.step); line = x.say; v = undefined; if (x.do === 'timer') { clearTimeout(timer); timerEnd = Date.now() + x.secs * 1000; timer = setTimeout(ring, x.secs * 1000); } break; }
+        if (a.dish) { line = open(a.dish); break; }
+        if (a.menu) { line = chef.menu(language(), (d) => { busy++; voice.unlock(); voice.stop(); reply(d[language()][0], false, null, { do: 'cook', dish: d }); }, (x) => { sheet.close(); busy++; voice.unlock(); reply(x, false, null, cooking(`recipe ${x.toLowerCase()}`, 'en')?.dish ? { do: 'cook', ...cooking(`recipe ${x.toLowerCase()}`, 'en') } : { do: 'cook', ask: true, what: x }); }); break; }
+        const asked = think.ask(a.what, language(), 'chef', true), soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
+        if (!soon) { await say('Let me look in my kitchen.'); if (n !== busy) return; }
+        const got = soon ?? await asked; if (n !== busy) return; think.forget();
+        if (!got.say) { line = got.error === 'slow' ? 'One moment. You ask faster than I think.' : got.error === 'model' ? 'I lost my train of thought. Try me again in a moment.' : 'I have done all my deep thinking for today. Ask me for this one tomorrow.'; break; }
+        const d = read(got.say, language()); if (d.no !== undefined) { line = d.no || 'That is not something I can cook.'; v = d.no ? null : undefined; break; }
+        line = open(d); break;
       }
       case 'skill': {
         const asked = think.ask(a.what, language(), a.mode, a.fresh), soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;

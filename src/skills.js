@@ -1,5 +1,6 @@
 // Max's special skills: how they are asked for, and which one is going on.
 // The talking ones (two sides, future you, stories by the fire) use the language model; site/api/ask.mjs holds their rules.
+import { cooking, chef } from './chef.js';
 export const flat = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/['’`-]/g, ' ').replace(/\s+/g, ' ').trim();
 const START = {
   sides: {
@@ -51,16 +52,21 @@ const ORDER = /^(?:what time is it|what'?s the time|play (?:some |a |the )?(?:mu
 let mode = '', wait = false, picks = null, at = 0;
 export const skills = {
   get mode() { if (mode && Date.now() - at > 20 * 60000) this.end(); return mode; },
+  // a word the running skill is waiting for
+  short: (t, l) => mode === 'chef' && !!chef.hear(t, l),
+  get cooking() { return chef.about; },
   get waiting() { return wait; },
-  end() { mode = ''; wait = false; picks = null; },
+  end() { mode = ''; wait = false; picks = null; chef.end(); },
   begin(m) { mode = m; at = Date.now(); },
   // The two answers on the buttons: they can be said too.
   offer(l) { picks = l; at = Date.now(); },
-  named: (t, l) => { const f = flat(t); for (const k in START) if (START[k][l].test(f) || l !== 'en' && START[k].en.test(t)) return k; return ''; },
+  named: (t, l) => { const f = flat(t); for (const k in START) if (START[k][l].test(f) || l !== 'en' && START[k].en.test(t)) return k; return cooking(t, l) ? 'chef' : ''; },
   // What to do with this sentence, or null if it has nothing to do with a skill.
   route(t, raw, l, ready) {
     const now = this.mode, k = this.named(t, l), f = l === 'en' ? t : flat(t);
     if (now && !k && (END[l].test(f) || END.en.test(t))) { this.end(); return { say: 'Back to being just me.' }; }
+    if (now === 'chef') { const x = chef.hear(t, l); if (x) { at = Date.now(); return { do: 'cook', step: x }; } if (!k) return null; }
+    if (k === 'chef') { const c = cooking(t, l); if (c.ask && !ready) return { do: 'cook', menu: true }; this.end(); return { do: 'cook', ...c, what: raw }; }
     if (k) {
       if (!ready) return { say: 'I have done all my deep thinking for today. Ask me for this one tomorrow.' };
       this.end(); this.begin(k); if (k === 'elder') return { do: 'skill', mode: k, fresh: true, what: raw };

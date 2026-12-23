@@ -500,7 +500,8 @@ export function ready(raw) {
   if (game) return game.type === 'riddle' && /^(?:(?:um+|uh+|hmm+|maybe|is it|is that|it is|it'?s|that'?s|i think|i guess|i said|the answer is|c est|je pense que|a|an|the|un|une|le|la|like|but|because)(?: |$))+$/.test(lang === 'en' ? t : flat(t)) ? 'open' : 'short';
   const o = opener(t); if (o) { const k = unfinished(o[1]) ? 'open' : lang === 'en' && !direct(o[1], {}, true) ? 'none' : 'more'; return k; }
   if (!pend) { const s = calc(t, lang); if (s && (s.part || !s.error || WHOOPS[s.error])) return s.part || s.error === 'half' ? 'open' : 'more'; }
-  if (skills.mode || skills.named(t, lang) || think.big(t, lang)) return 'more';
+  if (skills.short(t, lang)) return 'quick';
+  if (skills.mode && skills.mode !== 'chef' || skills.named(t, lang) || think.big(t, lang)) return 'more';
   if (lang === 'en' && QUICK.test(t)) return 'quick';
   if (fine(t)) return 'sure';
   if (/^(what|why|how|who|where|when)$/.test(t)) return 'more';
@@ -530,7 +531,7 @@ export function answer(raw, c, others = []) {
   if (skills.mode && think.grave(t)) skills.end();
   if (!(game && !skills.named(t, lang)) && (skills.mode || skills.named(t, lang))) { const r = skills.route(t, raw.replace(CALLED, ' ').replace(/^[\s,.!]+/, '').trim(), lang, c.brain); if (r) { game = null; ask = ''; return finish({ soft: true, ...r }, t, c); } }
   // Writing jobs, long questions and "why?" after a thought go to the language model, unless the subject is one we only answer ourselves.
-  const asked = raw.replace(CALLED, ' ').replace(/^[\s,.!]+/, '').trim(), calm = c.brain && !game && !think.grave(t) && !(topic === 'quiet' && Date.now() - since < 9e4), ponder = () => finish({ soft: true, do: 'think', what: asked }, t, c);
+  const asked = raw.replace(CALLED, ' ').replace(/^[\s,.!]+/, '').trim(), calm = c.brain && !game && !think.grave(t) && !(topic === 'quiet' && Date.now() - since < 9e4), ponder = () => finish({ soft: true, do: 'think', what: skills.cooking ? `(I am cooking ${skills.cooking}.) ${asked}` : asked }, t, c);
   if (!game && /^(?:please |can you |could you |i want you to )*(?:build|make|create|code|design|program) (?:me |us )?(?:an?|my|the|some) (?:\w+ ){0,3}(?:web ?sites?|apps?|web ?pages?|video games?)\b/.test(t)) return finish({ soft: true, say: 'A whole website is too big a job from in here. Arnan builds those. Ask me for a small piece instead.' }, t, c);
   if (calm && ask !== 'name' && (think.writes(t, lang) || think.big(t, lang) || think.follows(t))) return ponder();
   if (!game && !pend) for (const g of guesses) { const r = sums(g); if (r) return finish(r, g, c); }
