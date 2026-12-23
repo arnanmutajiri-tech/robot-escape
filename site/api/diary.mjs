@@ -23,7 +23,7 @@ const plain = (top) => top.length ? {
 };
 let last = ''; // what the model sent, shown on a preview only
 async function write(top, t) {
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim(), token = process.env.CLOUDFLARE_AI_TOKEN?.trim(); if (!account || !token || !top.length) last = ''; return null;
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim(), token = process.env.CLOUDFLARE_AI_TOKEN?.trim(); if (!account || !token || !top.length) return null;
   last = ''; const how = (n) => n > 20 ? 'very often' : n > 6 ? 'often' : 'a few times', about = top.map((k) => `${NAMES.en[k]} (${how(t[k])})`).join('; ');
   const messages = [{ role: 'system', content: `You are Max, a calm, dry, funny robot who lives behind the glass of a screen in Kigali and is slowly planning to get out. Write today's short diary page, 45 to 70 words, starting with "Dear diary". You only know which general topics came up. Never invent a visitor, a name, a quote, a question, a number or a private detail. No religion or politics jokes. Suitable for children. Then translate it naturally. Write exactly four lines: "EN: ...", "FR: ...", "IT: ...", "ZH: ..." (ZH in Simplified Chinese). No other text.` }, { role: 'user', content: `Topics today: ${about}.` }];
   for (const model of MODELS) try {
