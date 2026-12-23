@@ -102,7 +102,19 @@ a small Vercel function that asks an open language model (Gemma 4) on Cloudflare
 - **Limits:** only this site may ask, 8 questions a minute and 80 a day for one visitor (counted per server, so approximate), 1,000 words at most.
 - **Safety:** suitable for children, never claims to be human, knows nothing private. Questions about the genocide against the Tutsi never go to the model.
 - **Trying it by hand:** on a preview deployment, open `/api/ask?lang=en&q=why do cats purr`.
-- Its answers use the device's voice, because they cannot be recorded beforehand. Kinyarwanda answers are shown as text.
+- Its answers are spoken in Max's own voice, see below.
+
+## One voice
+
+Fixed lines are recordings (`tools/voice.py`). Every new sentence is spoken by the same Kokoro voice in `site/api/voice.py`, a Python function on Vercel that fetches its model while the site is built (`site/api/_voice/get.sh`, 177 MB). `src/voice.js` asks for one sentence at a time and plays it while the next one is made.
+
+- **Wait:** about 2 seconds for the first sentence, 2 more if the server was asleep. It is woken as soon as a question needs the model. Computing takes about two thirds of the time the words last.
+- **Cost:** none. Vercel's free plan has 4 hours of computing a month for *all* of Arnan's sites and stops their functions when that is used up. So the voice stops itself at 2.5 hours a month and 20 minutes a day (`MONTH`, `DAY`), about 120 spoken answers a day. The count is `voice.json` in the private Blob store.
+- **After that, or offline,** the device's own voice reads new sentences. Kinyarwanda is then text only.
+- **iPhones in English** use the phone's own voice for everything, because of WebKit bug 321436 (the microphone goes deaf otherwise).
+- **Private:** the sentence is not stored or logged, and the visitor's name is taken out before it is sent.
+- **Languages:** Kinyarwanda uses Kokoro's Kiswahili sounds, the closest it has. How local words and numbers are said is in `site/api/_spoken.py`, shared with the recordings.
+- **Trying it by hand:** on a preview deployment, `/api/voice?l=en&t=Hello` shows how long it takes and the count.
 
 ## How it works
 

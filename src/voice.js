@@ -16,14 +16,15 @@ let chain = Promise.resolve(), rest = 0, touchUp; const fresh = new Map();
 // Gives the sound the same last touch as the recordings: a little presence, no rumble.
 const polish = () => { if (touchUp) return touchUp; const c = graph(), h = c.createBiquadFilter(), k = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 70; k.type = 'peaking'; k.frequency.value = 3000; k.Q.value = 1; k.gain.value = 2; h.connect(k); k.connect(out); return touchUp = h; };
 const deep = (pitch) => (DEEP[tongue] ?? .95) * (pitch > 1 ? 1.14 : pitch < 1 ? .92 : 1);
-// Cuts an answer into pieces: the first one short, so he starts soon, the others by sentence.
+// Cuts an answer into pieces: the first one short, so he starts soon, the next ones a little longer. The server
+// needs about two thirds of the time a piece lasts, so each one is ready before the one before it ends.
 export function pieces(text) {
   const cut = (t, most) => { // at the last comma that fits, else at the last space
     const l = []; while (t.length > most) { const p = t.slice(0, most), i = Math.max(p.lastIndexOf(', '), p.lastIndexOf('; '), p.lastIndexOf(': '), p.lastIndexOf('，'), p.lastIndexOf('；')), at = i > 24 ? i + 1 : p.lastIndexOf(' ') > 24 ? p.lastIndexOf(' ') : most; l.push(t.slice(0, at)); t = t.slice(at); }
     return [...l, t];
   };
   const zh = /[\u4e00-\u9fff]/.test(text), k = zh ? .4 : 1, l = [];
-  for (const s of text.match(/[\s\S]+?(?:[.!?…]+["”’»)]*(?=\s|$)|[。！？]+[”’」）]*|$)\s*/g) ?? []) if (/[\p{L}\p{N}]/u.test(s)) for (const p of cut(s, (l.length ? 220 : 90) * k)) l.length > 1 && l.at(-1).length + p.length < 110 * k ? l[l.length - 1] += p : l.push(p);
+  for (const s of text.match(/[\s\S]+?(?:[.!?…]+["”’»)]*(?=\s|$)|[。！？]+[”’」）]*|$)\s*/g) ?? []) if (/[\p{L}\p{N}]/u.test(s)) for (const p of cut(s, [70, 105, 150][Math.min(l.length, 2)] * k)) l.length && (l.length > 1 || l[0].length < 14 * k) && l.at(-1).length + p.length < 120 * k ? l[l.length - 1] += p : l.push(p);
   return l;
 }
 // The visitor's name was promised to stay on the device, so new sentences are spoken without it.
@@ -121,7 +122,7 @@ export const voice = {
     return device(o.v || !done ? (done ? left : text) : left, { ...o, show: (f) => o.show(before + (1 - before) * f) });
   },
   // Asked for early, while he still says "let me think", so the answer starts at once.
-  ready(text, pitch) { if (!(apple && tongue === 'en') && !file(text)) { const p = pieces(text)[0]; if (p) make(p, pitch).catch(() => {}); } },
+  ready(text, pitch) { if (!(apple && tongue === 'en') && !file(text)) { for (const p of pieces(text).slice(0, 2)) make(p, pitch).catch(() => {}); } },
   wake() { if (!(apple && tongue === 'en') && Date.now() > rest) fetch('api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"warm":1}' }).then((r) => { if (r.status === 429 || r.status === 404) rest = Date.now() + 6e5; }).catch(() => {}); },
   // A phrase nobody hears, which iPhones need before each listening session.
   hush(then) { if (!apple || !synth) return then(); let done = false; const go = () => { if (!done) { done = true; then(); } }, u = keepU = new SpeechSynthesisUtterance('a'); u.volume = .01; u.rate = 2; const m = pickMan(); if (m) u.voice = m; u.onend = u.onerror = go; setTimeout(go, 3500); synth.speak(u); },

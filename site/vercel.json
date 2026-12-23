@@ -23,6 +23,13 @@
       "schedule": "0 20 * * *"
     }
   ],
+  "redirects": [
+    {
+      "source": "/api/:hidden(_.*)",
+      "destination": "/",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
