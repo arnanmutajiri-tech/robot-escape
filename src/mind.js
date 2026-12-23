@@ -537,7 +537,7 @@ export function answer(raw, c, others = []) {
   if (!game && /^(?:please |can you |could you |i want you to )*(?:build|make|create|code|design|program) (?:me |us )?(?:an?|my|the|some) (?:\w+ ){0,3}(?:web ?sites?|apps?|web ?pages?|video games?)\b/.test(t)) return finish({ soft: true, say: 'A whole website is too big a job from in here. Arnan builds those. Ask me for a small piece instead.' }, t, c);
   if (calm && ask !== 'name' && think.writes(t, lang)) return ponder();
   // Everyday life: known by heart. A long story with its own details is better answered by the model, if it is there.
-  if (!game && !think.grave(t) && !think.writes(t, lang) && (!calm || (lang === 'zh' ? t.length < 26 : t.split(' ').length < 15))) { const say = life(t, lang); if (say) { think.note(asked, tr(say)); return finish({ soft: true, say }, t, c); } }
+  if (!game && !think.grave(t) && !think.writes(t, lang) && (!calm || (lang === 'zh' ? t.length < 26 : t.split(' ').length < 15))) { const say = life(t, lang); if (say) { ask = ''; think.note(asked, tr(say)); return finish({ soft: true, say }, t, c); } }
   if (calm && ask !== 'name' && (think.big(t, lang) || think.follows(t))) return ponder();
   if (!calm && !game && think.after(t)) return finish({ soft: true, say: REST[0] }, t, c);
   if (!game && !pend) for (const g of guesses) { const r = sums(g); if (r) return finish(r, g, c); }
