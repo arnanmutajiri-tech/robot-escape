@@ -116,3 +116,19 @@ footer{right:var(--pad);bottom:calc(var(--pad)*.55 + env(safe-area-inset-bottom)
 #chat.paper #said{font-size:19px;min-height:0;line-height:1.3}#chat.paper #chips,#chat.paper .note{display:none}#chat.paper #ask{margin-top:12px}@media (max-aspect-ratio:9/10){#page>div{max-height:38vh;font-size:15px}}
 
 #pick{margin:14px 0 0}#pick button{border-color:var(--gold);text-align:left;font-weight:600}#chat.picking #chips{display:none}#chat.picking #ask{margin-top:4px}
+
+/* the panel for plans, recipes and forms */
+#chips .gold{border-color:var(--gold);color:var(--gold);font-weight:700}
+#sheet{position:fixed;z-index:6;left:0;top:0;bottom:0;width:min(640px,54vw);display:flex;flex-direction:column;background:#080a10f2;border-right:1px solid #ffffff24;animation:slide .5s var(--ease)}#sheet[hidden]{display:none}
+@keyframes slide{from{translate:-40px 0;opacity:0}}
+#sheet .head{position:static;padding:calc(var(--pad)*.7 + env(safe-area-inset-top)) var(--pad) 14px;display:flex;justify-content:space-between;align-items:center;gap:20px}
+#sheet h3{font-size:clamp(25px,2.5vw,38px);line-height:1.05;font-weight:800;font-stretch:118%;outline:0;text-wrap:balance}#unsheet{background:none;border:0;color:var(--dim);padding:12px 0;cursor:pointer}#unsheet:hover{color:var(--ink)}
+.in-sheet{flex:1;overflow:auto;overscroll-behavior:contain;padding:6px var(--pad) 28px;font-size:16px;line-height:1.55}.in-sheet>*+*{margin-top:18px}
+.tail{display:flex;align-items:center;gap:14px;border-top:1px solid #ffffff24;padding:12px var(--pad) calc(12px + env(safe-area-inset-bottom));font-size:15px;line-height:1.35;min-height:66px}#shoutmic{background:var(--gold);color:#140c00;border:0;border-radius:3px;font-weight:700;padding:11px 16px;cursor:pointer;flex:none}#shout{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.in-sheet h4{font-size:20px;font-weight:750;font-stretch:112%;line-height:1.2}.in-sheet .dim{color:var(--dim)}.in-sheet .small{font-size:14px}
+.in-sheet button.act{background:var(--gold);color:#140c00;border:0;border-radius:3px;font-weight:700;padding:14px 22px;cursor:pointer}.in-sheet button.act:hover{background:#ffc873}
+.in-sheet button.opt{background:none;border:1px solid #ffffff3d;border-radius:3px;padding:10px 14px;font-size:15px;cursor:pointer}.in-sheet button.opt:hover{border-color:var(--gold)}.in-sheet button[aria-pressed=true]{background:#fff;color:#0b0e15;border-color:#fff}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #ffffff1f;padding:15px 0;cursor:pointer}.menu b{display:block;font-size:20px;font-weight:750;font-stretch:112%}.menu span{color:var(--dim);font-size:15px}.menu button:hover b{color:var(--gold)}
+.sheeted nav,.sheeted #chat{visibility:hidden}
+@media(max-aspect-ratio:9/10){#sheet{width:100%;border:0;background:#080a10fa}.sheeted #ear{display:none}}

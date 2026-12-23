@@ -2,6 +2,8 @@
 import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome, thought } from './mind.js';
 import { think, split } from './think.js';
 import { skills, argue, part, SIDES, WINNER } from './skills.js';
+import { sheet, el, initSheet } from './sheet.js';
+import { MENU } from './skilltext.js';
 import { PACKS } from './lang.js';
 import { ROUGH, BARE } from './name.js';
 import { voice } from './voice.js';
@@ -30,7 +32,7 @@ export function initTalk(R) {
     const id = ++saying, words = text.split(' '), ends = []; let c = 0, shown = 0;
     for (const w of words) ends.push(c += w.length + 1);
     voice.stop(); ear.pause(); said.textContent = ''; const wide = text.replace(/[\u4e00-\u9fff]/g, 'xx').length; said.className = wide > 200 ? 'longer' : wide > 100 ? 'long' : ''; $('#live').textContent = text; R.speaking = true; state();
-    const show = (f) => { if (id !== saying) return; const n = f >= 1 ? words.length : ends.findIndex((e) => e > f * c) + 1; if (n <= shown) return; said.textContent = words.slice(0, n).join(' '); while (shown < n) R.word(words[shown], shown++, words.length); };
+    const show = (f) => { if (id !== saying) return; const n = f >= 1 ? words.length : ends.findIndex((e) => e > f * c) + 1; if (n <= shown) return; said.textContent = words.slice(0, n).join(' '); sheet.line(said.textContent); while (shown < n) R.word(words[shown], shown++, words.length); };
     return voice.say(text, { v, own, pitch, muted: muted || quiet, show, live: () => id === saying }).then(() => {
       if (id !== saying) return false;
       show(1); R.speaking = false; ear.after(); state(); return true;
@@ -280,6 +282,9 @@ export function initTalk(R) {
   $('#fold').addEventListener('click', () => page());
   // Two or more ways on, as buttons. They can also be said.
   function choices(l) { const box = $('#pick'); box.hidden = !l?.length; box.replaceChildren(...(l ?? []).map(([t, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', () => { busy++; voice.unlock(); voice.stop(); f(); }); return b; })); chat.classList.toggle('picking', !!l?.length); }
+  // Everything he is good at, in one list.
+  $('#skills').addEventListener('click', () => { const l = language(); sheet.show(MENU.title[l], el('div.menu', MENU.list.map((m) => el('button', { onclick: () => { sheet.close(); send(m.say[l] ?? m.say.en); } }, el('b', m.name[l]), el('span', m.what[l]))))); });
+  initSheet(() => mic.click());
   let wanted = '';
   const spotify = (what, big) => { wanted = what; $('#sp').href = `https://open.spotify.com/search/${encodeURIComponent(label(what))}`; $('#sp').textContent = big ? 'Play on Spotify' : 'Open in Spotify'; $('#find').classList.toggle('big', !!big); links('sp', big && 'here'); $('#find').hidden = false; };
   $('#here').addEventListener('click', () => { busy++; voice.unlock(); voice.stop(); reply(wanted, false, null, { do: 'search', what: wanted, where: 'youtube' }); });
@@ -304,7 +309,7 @@ export function initTalk(R) {
   voice.tongue(language()); tongues();
   const send = (t) => { if (!t.trim()) return; busy++; voice.unlock(); voice.stop(); reply(t.trim()); };
   form.addEventListener('submit', (e) => { e.preventDefault(); const t = box.value; box.value = ''; send(t); });
-  $('#chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) send(b.dataset.say || b.textContent); });
+  $('#chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'skills') send(b.dataset.say || b.textContent); });
   function ring() { if (R.speaking) return void setTimeout(ring, 400); timerEnd = 0; R.gesture('nod'); R.flash(); navigator.vibrate?.([200, 100, 200]); if (!R.open) show(true, true); if (careful && ear.rec) { said.textContent = $('#live').textContent = tr("Time's up."); } else say("Time's up."); }
 
   /* ---------- camera and flashlight ---------- */
@@ -361,7 +366,7 @@ export function initTalk(R) {
   function show(v, silent) {
     if (R.open === v) return; R.open = v; document.documentElement.classList.toggle('talking', v); chat.inert = !v; open.setAttribute('aria-expanded', v);
     if (v) { voice.load(); R.stage(); $('#find').hidden = true; $('#chips').classList.remove('all'); heard.textContent = ''; work.hidden = true; said.textContent = ''; state(); if (!silent) { try { voice.unlock(); } catch { /* no audio */ } const w = welcome(R.isOut()); say(w.say, w.v); if (!touch) box.focus({ preventScroll: true }); } }
-    else { busy++; tune.stop(); beat.stop(); saying++; voice.stop(); R.speaking = false; ear.until = 0; ear.perked = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); if (ear.on) careful ? voice.hush(() => ear.open()) : ear.open(); state(); }
+    else { sheet.close(); busy++; tune.stop(); beat.stop(); saying++; voice.stop(); R.speaking = false; ear.until = 0; ear.perked = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); if (ear.on) careful ? voice.hush(() => ear.open()) : ear.open(); state(); }
   }
   open.addEventListener('click', () => show(!R.open)); $('#shut').addEventListener('click', () => show(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && R.open) show(false); });

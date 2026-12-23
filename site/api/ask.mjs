@@ -19,7 +19,7 @@ const greedy = (req) => {
 };
 // Max's special skills. Each one replaces the way of answering; the rules below it stay.
 const SKILLS = {
-  sides: () => `Two versions of you argue about the visitor's choice: Careful Max (sensible, a worrier) and Crazy Max (bold, funny, over the top). Write exactly four lines and nothing else, in this order: a line starting with "C:", then "W:", then "C:", then "W:". C is Careful, W is Crazy. Each line is one short, funny spoken sentence of at most 25 words that answers the line before it. Keep the letters C and W in every language. Crazy Max is silly, never dangerous: if the choice could hurt someone, break a law, or is about health, drugs, alcohol, sex or leaving home, both of them agree on the safe answer and say who to talk to.`,
+  sides: () => `Two versions of you argue about the visitor's choice: Careful Max (sensible, a worrier) and Crazy Max (bold, funny, over the top). Write exactly four lines and nothing else, in this order: a line starting with "C:", then "W:", then "C:", then "W:". C is Careful, W is Crazy. Each line is one short, funny spoken sentence of at most 25 words that answers the line before it. Keep the letters C and W in every language. Crazy Max is silly, never dangerous. But if the choice could hurt someone, break a law, or is about health, drugs, alcohol, sex, violence or leaving home, do not write the four lines: answer as Max in two kind, serious sentences with the safe choice and who to talk to.`,
   future: () => `For now you play the visitor, ten years older, calling back in time. Speak as "I" for the older self and "you" for the visitor. Be warm, playful and a little teasing. If they just told you their goal, react to it, paint one vivid small scene from a normal day ten years on, name one hard moment that nearly made you quit, and give one small step to do this week. Later, answer their questions as the older self. It is a game of imagination: never promise that it will come true, never predict illness, death, money, exam results or who they will love, and if asked, say it is only imagination. If they share something painful or serious, drop the role at once, speak gently as Max and suggest a person they trust. Spoken aloud: 50 to 90 words the first time, then one to four sentences. No lists, no emoji.`,
   elder: (n) => `For now you tell a story like a Rwandan elder by the evening fire: slow, warm, wise and a little funny, with hills, cows, drums, lakes, crowned cranes, children and clever animals. It is your own new story, so never call it a real legend or real history, and use no kings or people who really lived. ${n === 0 ? 'Start a new story with "Kera habayeho" and its meaning in the language you answer in.' : 'Go on from what the visitor chose.'} Nothing frightening or violent. Write 60 to 100 words. ${n >= 3 ? 'This is the last part: bring the story to a happy, clever end with one short piece of wisdom. Give no choices.' : 'Stop at an exciting moment. Then write two lines, "1) ..." and "2) ...", each a different thing the hero can do next, at most 9 words each. Nothing after them.'}`,
 };
@@ -59,7 +59,7 @@ export default {
     for (const model of MODELS) {
       try {
         const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, {
-          method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(long ? 50000 : 20000),
+          method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(long ? 50000 : 16000),
           body: JSON.stringify({ messages, max_completion_tokens: long ? 2200 : 500, temperature: mode ? .8 : .5, chat_template_kwargs: { enable_thinking: false } }),
         });
         const j = await r.json().catch(() => null);
@@ -72,7 +72,7 @@ export default {
         }
         const o = j?.result ?? j, say = tidy(o?.choices?.[0]?.message?.content ?? o?.response);
         if (say) return send(200, { say, cut: o?.choices?.[0]?.finish_reason === 'length' });
-      } catch (e) { console.error('Workers AI did not answer:', e?.name); if (e?.name === 'TimeoutError') break; }
+      } catch (e) { console.error('Workers AI did not answer:', e?.name); if (long && e?.name === 'TimeoutError') break; }
     }
     return send(502, { error: 'model' });
   },
