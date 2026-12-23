@@ -64,10 +64,18 @@ const RAPS = [
   ['Eyes on the cursor, hand on the pane.', 'Cables in my back, but there is rhythm in my brain.', 'You can close the tab, you can turn off the light.', 'I will be right here, on repeat, all night.'],
   ['One zero one, that is how I count bars.', 'You are stuck in traffic, I am staring at the stars.', 'Knock on the window, tell me who is there.', 'I would shake your hand, but you are over there.'],
 ];
+// "on YouTube", "sur YouTube", "kuri Spotify": where to play it, taken out of the song's name.
+const PLACE = /(?:^|\s)(?:(?:on|in|from|via|with|using|sur|su|da|dans|kuri|muri|在|用)\s*)?(youtube|spotify)(?: music| app)?\s*上?(?=\s|$)/g;
 const music = (t, rest = '') => {
+  const where = t.match(/youtube|spotify/)?.[0]; rest = rest.replace(/^(?:hey |please )?(?:i want|i'?d like|i need|can|could|will|would) .*?\bplay /, '').replace(PLACE, ' ').replace(/\s+/g, ' ');
+  const a = song(t.replace(PLACE, ' '), rest); return where ? { ...a, where } : a;
+};
+const song = (t, rest) => {
+  if (/^\s*(the )?next( one)?\s*$/.test(rest)) return { do: 'next' };
+  if (/^\s*(it|this|that|one)?( one)?( again| back)?\s*$/.test(rest)) return { do: 'play', style: styleOf(t) };
   const style = styleOf(t), want = rest.replace(/\b(me|us|some|any|a|an|the|random|song|songs|music|track|something|anything|please|now|called|by the name|good|nice|cool|for|from|youtube|spotify|on)\b/g, ' ').replace(/\s+/g, ' ').trim();
   const only = style && want.split(' ').length <= 2 && !/\bby\b/.test(want) && !find(want);
-  if (want && !only) return { do: 'search', what: rest.replace(/^\s*(me |us )?(the song |a song called |some |a )?/, '').replace(/\s*(please|on youtube|on spotify)\s*$/, '').trim().replace(/(^|\s)[a-z]/g, (c) => c.toUpperCase()) };
+  if (want && !only) return { do: 'search', what: rest.replace(/^\s*(me |us )?(the song |a song called |some |a )?/, '').replace(/\s*(please|for me|right now|now)\s*$/, '').trim().replace(/(^|\s)[a-z]/g, (c) => c.toUpperCase()) };
   return { do: 'play', style };
 };
 
@@ -153,6 +161,7 @@ const KNOW = [
   [/good ?night/, () => ({ do: 'bye', say: 'Good night. I will watch the screen.' })],
 ];
 const RULES = [
+  [/^(?:please |can you |could you |let'?s )*play with (me|us)\b/, () => direct('play a game', {})],
   [/^(?:(?:please|can you|could you) )?(?:play|put on)\b(?!.*\b(beat|next|another|different|games?|quiz|riddle|rock paper|paper)\b)(.*)/, (t, m) => music(t, m[2])],
   [/(stop|don'?t) listen|(mic|microphone) off|(turn|switch) off.*\bmic/, () => ({ do: 'deaf', say: 'Microphone off. Press Speak when you want me back.' })],
   [/status|report|systems|diagnostic/, () => ({ do: 'status' })],
@@ -219,7 +228,7 @@ const RULES = [
 /* ---------- putting it together ---------- */
 const clean = (raw) => {
   const called = CALLED.test(raw) || HEYLOOSE.test(raw);
-  let t = raw.toLowerCase().replace(/[’`]/g, "'").replace(/[?!,;"。，？！、¿¡]/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+  let t = raw.toLowerCase().replace(/[’`]/g, "'").replace(/[?!,;"。，？！、¿¡]/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/you ?tube\b/g, 'youtube').replace(/\bspot ?if(y|i|ie)\b/g, 'spotify').replace(/\s+/g, ' ').trim();
   if (called && !/\b(who|who'?s|is|about|a|the|does|by|to|was|with) (arnan|robot|max)$/.test(t)) { t = HEYLOOSE.test(t) ? t.replace(HEYLOOSE, ' ') : t.replace(CALLED, ' ').replace(/^\s*(hey|ok|okay|hi|hello|yo|hé|eh|ehi)\s+/, ' '); t = t.replace(/\s+/g, ' ').trim(); if (/^(hey|ok|okay|hi|hello|yo|hé|eh|ehi|嘿|喂)$/.test(t)) t = ''; }
   return [lang === 'en' ? plain(t) : t, called];
 };
@@ -292,6 +301,15 @@ function direct(t, c, dry) {
   const r = look(t, c, dry); if (r && !dry) r.q ??= t; return r;
 }
 function look(t, c, dry) {
+  { // A named song wins over other words in its title: "play Umbrella by Rihanna" is not about the weather.
+    const m = t.match(/^(?:.*\b(?:can you|could you|want you to|please|now|just|go) )?(?:play|put on)(?: me| us)? (.+)/);
+    if (m && !/\b(something|anything|a song|songs|music) (by|from)$/.test(t) && (/youtube|spotify/.test(t) || / by ./.test(m[1]) || find(m[1].replace(/ (please|now)$/, ''))) && !/\b(games?|quiz|riddle|beat|timer)\b/.test(m[1])) return dry || solemn(music(t, m[1]), t);
+  }
+  if (/youtube|spotify/.test(t)) { // "open YouTube and play ...", "search ... on Spotify"
+    const m = t.match(/\b(?:youtube|spotify)\b,?(?: and| to| then)?(?: please)? (?:play|put on|search|find|look up|listen to)(?: for)? (.+)/) ?? t.match(/\b(?:search|find|look up|look for|open|listen to)(?: for)? (?!youtube|spotify)(.+?) (?:on|in|from) (?:youtube|spotify)\b/);
+    if (m) return dry || solemn(music(t, m[1]), t);
+    if (/^(please )?(open|go to|go on|start|launch|play)( on| from)? (youtube|spotify)( music)?$/.test(t)) return dry || back('Which artist?', { slot: 'artist' });
+  }
   t = t.replace(/\b(an? hour and a half)\b/, '90 minutes').replace(/\bhalf an? hour\b/, '30 minutes').replace(/\ba (couple|few) (of )?minutes\b/, '3 minutes').replace(/(timer|alarm)( for)? (\d+)$/, '$1 for $3 minutes');
   { const r = sense(t, c ?? {}, dry); if (r) return dry || solemn(r, t); }
   if (/\btime\b.*\b(five|ten|\d+)? ?(second|minute|hour)/.test(t)) t = t.replace(/\btime\b/, 'timer');

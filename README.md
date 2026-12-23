@@ -37,7 +37,8 @@ A "Mic on" sign shows whenever it can hear, with a button to turn it off.
 | "open" | it breaks the glass (and "go back inside" to undo it) |
 | "flashlight on / off", "take a photo with me" | the phone's lamp, or its own eyes; the front camera |
 | "play some rap / afrobeats / amapiano / gospel / Rwandan music / ..." | a random pick, then "next" and "stop" |
-| "play *song* by *artist*", "play *artist*" | plays it if it is one of the 240 songs in `src/songs.js`, otherwise search links |
+| "play *song* by *artist*", "play *artist*" | computer: any song starts in the page, from the 240 in `src/songs.js` or found on YouTube. Phone: one tap opens Spotify at the song, "Play it here" uses the page |
+| "play *song* on YouTube" | plays in the page on phones too |
 | "set a timer for 5 minutes", "what time is it", "what is 12 times 8", "status report" | small useful things |
 
 ### Languages and accents
@@ -47,6 +48,15 @@ English, French, Kinyarwanda, Italian and Chinese, all with the same recorded vo
 For accents it looks at the recogniser's other guesses and at words that sound alike. If it is not sure, it asks "Did you mean ...?" instead of refusing.
 
 There is no AI service behind it: the answers are rules in `src/`. Speech recognition is the browser's own, and some browsers send the sound to Apple or Google for it. Its voice is a set of recordings made once with `tools/voice.py`; iPhones use the phone's own voice where it has a male one. The site stores your name, your language and a note that you turned the microphone on, only on your device. Camera pictures stay on the device. Music plays in YouTube's official player.
+
+### Songs outside the list
+
+`site/api/song.mjs` is a small Vercel function that asks YouTube's official search (YouTube Data API v3).
+
+- The key is the environment variable `YOUTUBE_API_KEY` on the Vercel project. Never put it in the code. A new or changed key needs a new deployment.
+- YouTube allows 100 searches a day, reset at midnight Pacific time (9 or 10 in the morning in Kigali). Answers are kept at Vercel until the next deployment and on the visitor's device, 30 days at most, so a repeated song costs nothing.
+- Only this site can ask, up to 12 times a minute per visitor. Out of searches or without a key, Max says so and plays from his own list.
+- Spotify has no free, open way to start a chosen song from a website, so phones get a link that opens the app at the song.
 
 ## How it works
 
@@ -74,6 +84,7 @@ Built with Three.js and Lenis. No trackers, no cookies, strict security headers 
 | `src/talk.js` | listening, answering, camera, flashlight, timer |
 | `src/voice.js` | playing its voice |
 | `site/voice/` | the recordings |
+| `site/api/song.mjs` | the YouTube search, on the server |
 | `src/music.js` | the song list and the player |
 | `src/sound.js` | the sounds and the drum machine |
 | `tools/voice.py`, `tools/lines.mjs` | record its lines; run again after changing any spoken line |

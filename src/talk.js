@@ -3,7 +3,7 @@ import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome } from '
 import { PACKS } from './lang.js';
 import { voice } from './voice.js';
 import { sound, beat } from './sound.js';
-import { player, find } from './music.js';
+import { player, find, label, lookup, styleOf } from './music.js';
 const $ = (q) => document.querySelector(q);
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -38,7 +38,7 @@ export function initTalk(R) {
   // The visitor allows the microphone once. After that it waits for its name whenever the page is in front.
   // iPhones on iOS 27 go deaf if a session is cut short or started cold (WebKit bug 321436), so there each
   // session starts right after a spoken phrase and is left to end by itself.
-  const ios = +(navigator.userAgent.match(/Version\/(\d+)/)?.[1] ?? 99), careful = apple && ios > 26, android = /Android/.test(navigator.userAgent);
+  const ios = +(navigator.userAgent.match(/Version\/(\d+)/)?.[1] ?? 99), careful = apple && ios > 26, android = /Android/.test(navigator.userAgent), phone = apple || android;
   const KEY = 'arnan-mic', keep = (v) => { try { v ? localStorage.setItem(KEY, '1') : localStorage.removeItem(KEY); } catch { /* private mode */ } }, kept = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
   let local = false; try { SR?.available?.({ langs: ['en-US'], processLocally: true }).then((x) => { local = x === 'available' && /^en-US$/i.test(navigator.language); }).catch(() => {}); } catch { /* older browsers */ }
   const pill = $('#ear');
@@ -129,22 +129,36 @@ export function initTalk(R) {
   /* ---------- answering ---------- */
   // The song starts at once, softly, under the spoken line. iPhones play one sound at a time, so there the line is only shown.
   let missed = 0, misses = 0;
-  async function reply(text, spoken, others) {
+  async function reply(text, spoken, others, act) {
     heard.textContent = text; work.hidden = true;
-    const a = answer(text, { out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd }, others); const n = ++busy; ear.held = false;
+    const a = act ?? answer(text, { out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd }, others); const n = ++busy; ear.held = false;
     if (!a) return;
     if (a.miss) { misses = Date.now() - missed < 30000 ? misses + 1 : 1; missed = Date.now(); if (spoken && misses > 2) { ear.until = 0; return state(); } } // probably not talking to us
     if (a.g) R.gesture(a.g);
     if (a.link) work.hidden = false;
     beat.stop();
     let line = a.say, v = a.v, then, quiet = false;
-    const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); tune.start(s); };
-    $('#chips').classList.toggle('all', a.do === 'help'); $('#find').hidden = true; links();
+    const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); Array.isArray(s) ? tune.found(s) : tune.start(s); };
+    $('#chips').classList.toggle('all', a.do === 'help'); $('#find').hidden = true; $('#find').classList.remove('big'); links();
     switch (a.do) {
-      case 'play': { begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; break; }
+      case 'play': { begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; if (phone && a.where !== 'youtube') spotify(a.style ? `${a.style} music` : 'top hits'); break; }
       case 'next': if (playing()) { tune.next(); line = 'Next one.'; quiet = apple; ear.sleepy = true; } else line = 'Next what? Ask me to play something first.'; break;
       case 'music-off': line = playing() ? 'Music off.' : 'Quiet it is.'; if (careful && kept() && playing()) ear.on = true; tune.stop(); break;
-      case 'search': { const s = find(a.what); if (s) { tune.pick(s.style); begin(s); line = `${s.title}, by ${s.artist}.`; v = ['Good choice.']; if (!quiet) line = `${tr('Good choice.')} ${language() === 'en' ? line : `${s.artist}, ${s.title}.`}`; break; } tune.stop(); const q = encodeURIComponent(a.what); $('#yt').href = `https://www.youtube.com/results?search_query=${q}`; $('#sp').href = `https://open.spotify.com/search/${q}`; $('#find').hidden = false; line = `${a.what}. ${tr('Tap where you want to hear it.')}`; links('yt', 'sp'); v = ['Tap where you want to hear it.']; break; }
+      case 'search': {
+        // Phones hand a named song to the Spotify app (one tap, a web page may not open an app by itself). Computers play it in the page.
+        if (phone && a.where !== 'youtube') { tune.stop(); spotify(a.what, true); line = `${a.what}. ${tr('Tap once, and Spotify opens at your song.')}`; v = ['Tap once, and Spotify opens at your song.']; break; }
+        const s = find(a.what), got = s ? [s] : await lookup(a.what); if (n !== busy) return;
+        if (a.where === 'spotify') spotify(a.what);
+        if (got && got !== 'limit') {
+          if (s) { tune.pick(s.style); begin(s); } else begin(got);
+          const { artist, title } = got[0]; line = `${title}, by ${artist}.`; v = ['Good choice.'];
+          if (!quiet) line = `${tr('Good choice.')} ${language() === 'en' ? line : `${artist}, ${title}.`}`;
+          break;
+        }
+        // No search left today, or nothing found: something from its own list, and links to the song itself.
+        begin(tune.pick(styleOf(a.what.toLowerCase()))); $('#yt').href = `https://www.youtube.com/results?search_query=${encodeURIComponent(a.what)}`; spotify(a.what); links('yt', 'sp');
+        line = got ? 'I have used up my song searches for today. Here is one from my own list.' : 'I cannot find that one right now. Here is one I like.'; break;
+      }
       case 'rap': ear.held = true; tune.stop(); await say('Alright. Give me a beat. Never mind, I brought my own.'); if (n !== busy) return; beat.start(); R.gesture('dance'); await wait(2600); for (const l of a.lines) { if (n !== busy) return beat.stop(); R.gesture('dance'); await say(l); } if (n !== busy) return; setTimeout(() => n === busy && beat.stop(), 2600); ear.held = false; line = 'Thank you, Kigali.'; break;
       case 'light-on': line = await light(true); break;
       case 'light-off': line = await light(false); break;
@@ -170,7 +184,7 @@ export function initTalk(R) {
       case 'sound-on': case 'sound-off': if (sound.on !== (a.do === 'sound-on')) $('#sound').click(); break;
       case 'bye': ear.sleepy = true; break;
     }
-    if (tune.on && tune.cold() && /play|next|search/.test(a.do)) { line = 'Click once, and it plays.'; v = null; }
+    if (tune.on && tune.cold() && /play|next|search/.test(a.do) && $('#yt').hidden) { line = 'Click once, and it plays.'; v = null; }
     const mine = await say(line, v ?? undefined, a.own, quiet); if (n !== busy) return;
     if (mine) await then?.();
     if (a.do === 'bye' && !ear.on) show(false);
@@ -183,7 +197,10 @@ export function initTalk(R) {
     const g = R.isOut() ? 'The glass is broken.' : 'The glass is holding, for now.'; t.push(tr(g)); v.push(g); return [t.join(' '), v];
   }
   // Links shown under an answer.
-  const links = (...on) => { for (const id of ['yt', 'sp', 'more']) $('#' + id).hidden = !on.includes(id); };
+  const links = (...on) => { for (const id of ['yt', 'sp', 'here', 'more']) $('#' + id).hidden = !on.includes(id); };
+  let wanted = '';
+  const spotify = (what, big) => { wanted = what; $('#sp').href = `https://open.spotify.com/search/${encodeURIComponent(label(what))}`; $('#sp').textContent = big ? 'Play on Spotify' : 'Open in Spotify'; $('#find').classList.toggle('big', !!big); links('sp', big && 'here'); $('#find').hidden = false; };
+  $('#here').addEventListener('click', () => { busy++; voice.unlock(); voice.stop(); reply(wanted, false, null, { do: 'search', what: wanted, where: 'youtube' }); });
   const more = (text, url) => { $('#more').textContent = text; $('#more').href = url; links('more'); $('#find').hidden = false; };
   // Live weather from Open-Meteo: free, no key, and only the place is sent.
   const SKY = [[1, 'Clear sky.'], [2, 'Partly cloudy.'], [3, 'Cloudy.'], [48, 'Fog.'], [57, 'Light rain.'], [61, 'Light rain.'], [67, 'Rain. Take an umbrella.'], [77, 'Snow. Wear something warm.'], [80, 'Light rain.'], [82, 'Rain. Take an umbrella.'], [86, 'Snow. Wear something warm.'], [99, 'Thunderstorms. Stay inside, like me.']];

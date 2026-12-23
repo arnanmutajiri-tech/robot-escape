@@ -28,12 +28,33 @@ function search(ask) {
   const safe = who.filter((s) => !s.named), l = safe.length ? safe : who; return l[Math.floor(Math.random() * l.length)];
 }
 
+// What to type into Spotify: the proper name when we know the song, the visitor's own words otherwise.
+export const label = (ask) => { const s = find(ask), q = words(ask); return s && s.t.some((w) => has(q, w)) ? `${s.artist} ${s.title}` : ask; };
+
+/* ---------- any other song ---------- */
+// Our own small server function asks YouTube (site/api/song.mjs). Answers are kept on the device for 30 days, YouTube's
+// limit, so the same song never costs a second search. Gives the songs, or 'limit' when today's searches are used up, or nothing.
+const KEPT = 'max-songs', MONTH = 30 * 864e5;
+export async function lookup(ask) {
+  const q = ask.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g, '').normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 80).trim(); if (!q) return null;
+  let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEPT)) ?? {}; } catch { /* storage is off */ }
+  for (const k in kept) if (Date.now() - kept[k].at > MONTH) delete kept[k];
+  if (kept[q]) return kept[q].songs;
+  try {
+    const r = await fetch(`/api/song?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout?.(8000) }), d = await r.json();
+    if (d.error === 'limit') return 'limit'; if (!d.songs?.length) return null;
+    kept[q] = { at: Date.now(), songs: d.songs }; const all = Object.entries(kept).sort((a, b) => b[1].at - a[1].at).slice(0, 60);
+    try { localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(all))); } catch { /* storage is off */ }
+    return d.songs;
+  } catch { return null; }
+}
+
 /* ---------- the player ---------- */
 // One player is kept for the whole visit. Where a browser wants a press on play first (iPhones), one press is
 // enough and later songs start by themselves.
 const HOST = 'https://www.youtube-nocookie.com';
 export function player(box, title, tap) {
-  let frame, up = false, on = false, style = '', now = null, bag = [], loud = 80, tries = 0, late = 0, playing = false;
+  let frame, up = false, on = false, style = '', now = null, bag = [], loud = 80, tries = 0, late = 0, playing = false, spare = [];
   const post = (func, args = []) => (up || func === 'addEventListener') && frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), HOST);
   const draw = () => {
     if (!bag.length) { bag = ALL.filter((s) => !s.named && (style ? s.style === style : s.style !== 'chill')); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.length > 1 && bag.at(-1) === now) bag.reverse(); }
@@ -47,7 +68,10 @@ export function player(box, title, tap) {
   const p = {
     get on() { return on; }, cold,
     pick(s) { if (style !== (s || '')) { style = s || ''; bag = []; } tries = 0; return draw(); },
+    // Several finds for one request: the first plays, the others step in if it is blocked where the visitor lives.
+    found([song, ...others]) { p.pick(''); p.start(song); spare = others; return song; },
     start(song = draw()) {
+      spare = [];
       now = song; on = true; if (!style) bag = []; title.textContent = `${song.artist}, ${song.title}`; box.hidden = false; watch();
       if (frame && up) { post('loadVideoById', [song.id]); post('setVolume', [loud]); frame.title = `YouTube player: ${song.title}`; return song; }
       frame?.remove(); up = false; const f = frame = document.createElement('iframe'); f.title = `YouTube player: ${song.title}`; f.allow = 'autoplay; encrypted-media; fullscreen'; f.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -66,7 +90,8 @@ export function player(box, title, tap) {
     if (!on) return;
     const s = d.event === 'onStateChange' ? d.info : d.event === 'infoDelivery' ? d.info?.playerState : undefined;
     if (s === 1) { playing = true; tries = 0; clearTimeout(late); tap.hidden = true; }
-    if ((d.event === 'onError' && tries++ < 5) || (d.event === 'onStateChange' && s === 0)) p.next();
+    if (d.event === 'onError' && spare.length) { const l = spare.slice(1); p.start(spare[0]); spare = l; }
+    else if ((d.event === 'onError' && tries++ < 5) || (d.event === 'onStateChange' && s === 0)) p.next();
   });
   return p;
 }
