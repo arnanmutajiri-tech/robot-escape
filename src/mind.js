@@ -132,7 +132,7 @@ const KNOW = [
   [new RegExp(`^who('?s| is) ${NAME}$`, 'i'), (t, m, c) => direct('who are you', c)],
   [/capital (city )?of (the )?([a-z ]+)$|([a-z ]+?)'?s capital/, (t, m) => { const c = T.CAPITALS[(m[3] ?? m[4] ?? '').trim()]; return c ? { say: `${c}.` } : null; }],
   [/visit(ing)? (rwanda|kigali)|(where|what).*(go|visit|see|do).*(rwanda|kigali)|come to rwanda/, () => ({ k: 'rwanda', say: VISIT[0] })],
-  [/rwanda|kigali|gorilla|akagera|nyungwe|kivu|karisimbi|umuganda|kwibuka|kwita izina|brochette|isombe|ubugali|volcano/, (t) => { if (/\b(play|music|songs?|time|weather|genre)\b/.test(t)) return null; const r = RWANDA.find(([re]) => re.test(t)) ; const x = r && !(/kigali/.test(r[0].source) && /rwanda/.test(t) && !/kigali/.test(t)) ? r : null; return x ? { k: x[2] ?? 'rwanda', say: x[1][0], g: x[2] ? '' : 'nod' } : /tell me|about|know|where is|^rwanda$|what is/.test(t) ? { k: 'rwanda', say: pick('rw', [ABOUT_RWANDA[0], ...RWANDA.slice(1, 9).map((y) => y[1][0])]) } : null; }],
+  [/rwanda|kigali|gorilla|akagera|nyungwe|kivu|karisimbi|umuganda|genocide|\bin 1994\b|memorial|kwibuka|kwita izina|brochette|isombe|ubugali|volcano/, (t) => { if (/\b(play|music|songs?|time|weather|genre)\b/.test(t)) return null; const r = RWANDA.find(([re]) => re.test(t)) ; const x = r && !(/kigali/.test(r[0].source) && /rwanda/.test(t) && !/kigali/.test(t)) ? r : null; return x ? { k: x[2] ?? 'rwanda', say: x[1][0], g: x[2] ? '' : 'nod' } : /tell me|about|know|where is|^rwanda$|what is/.test(t) ? { k: 'rwanda', say: pick('rw', [ABOUT_RWANDA[0], ...RWANDA.slice(1, 9).map((y) => y[1][0])]) } : null; }],
   [/(what|which|how many) languages?|speak (other|more|any|my) language|languages do you/, () => ({ do: 'langs', say: 'English, French and Kinyarwanda, and some Italian and Chinese. Press one below, or say speak French.' })],
   [/good ?night/, () => ({ do: 'bye', say: 'Good night. I will watch the screen.' })],
 ];
@@ -211,10 +211,18 @@ const clean = (raw) => {
 function direct(t, c, dry) {
   if (/\btime\b.*\b(five|ten|\d+)? ?(second|minute|hour)/.test(t)) t = t.replace(/\btime\b/, 'timer');
   const short = t.replace(/^((oh|well|so|but|and|um+|uh+|ah+|hmm+|please) )+/, '');
-  for (const [list, x] of [[TALK, short], [KNOW, t], [RULES, t]]) for (const [re, f] of list) { const m = x.match(re); if (m) { if (dry) return true; const r = f(x, m, c); if (r) return r; } }
-  for (const [re, a] of T.GENERAL) if (re.test(t)) return dry || { k: 'talk', say: pick(re.source, a) };
-  for (const [re, a] of T.MOODS) if (re.test(t) && (ask === 'mood' || /^(i'?m|i am|i feel|feeling|me too|very|so|really|a bit|not) |^\w+$/.test(t))) { if (dry) return true; ask = ''; return { soft: true, say: pick(re.source, a) }; }
+  for (const [list, x] of [[TALK, short], [KNOW, t], [RULES, t]]) for (const [re, f] of list) { const m = x.match(re); if (m) { if (dry) return true; const r = f(x, m, c); if (r) return solemn(r, t); } }
+  for (const [re, a] of T.GENERAL) if (re.test(t)) return dry || solemn({ k: 'talk', say: pick(re.source, a) }, t);
+  for (const [re, a] of T.MOODS) if (re.test(t) && (ask === 'mood' || /^(i'?m|i am|i feel|feeling|me too|very|so|really|a bit|not) |^\w+$/.test(t))) { if (dry) return true; ask = ''; return solemn({ soft: true, say: pick(re.source, a) }, t); }
   return null;
+}
+// After the genocide answer nothing playful follows: small talk gets a plain reply and questions get a web search.
+const SOLEMN = 'genocide against the Tutsi Rwanda';
+function solemn(r, t) {
+  if (topic !== 'quiet' || r.do === 'care' || r.k === 'quiet' || r.do === 'go' || r.do === 'redo') return r;
+  if (r.k === 'rwanda' && !/tell me|about/.test(t)) return { soft: true, do: 'look', what: `${t} ${SOLEMN}`, say: 'Tap here to open it.' };
+  if (/^(oh )?(but )?(why|how come|explain|what do you mean|really|seriously|for real|are you|is (it|that))\b/.test(t)) return { soft: true, do: 'look', what: SOLEMN, say: 'Tap here to open it.' };
+  return r.soft && r.say !== said?.say || /thank|sorry/.test(t) ? { soft: true, say: 'I am here.' } : r;
 }
 // One guess at what was said, in the language being spoken.
 function route(t, c) {
@@ -260,6 +268,7 @@ export function answer(raw, c, others = []) {
   const long = t.replace(/\s/g, '').length > 4;
   if (long && top >= (p?.sure ?? .82)) { const r = direct(best[1], c); if (r) return finish(r, best[1], c); }
   if (long && top >= (p?.maybe ?? (asks ? .74 : .6))) { offer = best[1]; said = null; return { ask: true, soft: true, say: `${tr('Did you mean this?').replace(/[?？]$/, '')} “${best[0]}”?`, v: ['Did you mean this?'] }; }
+  if (topic === 'quiet') return { soft: true, do: 'look', what: `${raw.replace(CALLED, '').trim()} ${SOLEMN}`, miss: true, say: 'Tap here to open it.' };
   bored++;
   if (lang === 'en' && asks && t.split(' ').length > 2) return { do: 'look', what: raw.replace(CALLED, '').trim(), miss: true, say: pick('look', T.LOOKUP) };
   const o = pick('offer', T.OFFERS.map((x) => x[0])); offer = T.OFFERS.find((x) => x[0] === o)[1];
