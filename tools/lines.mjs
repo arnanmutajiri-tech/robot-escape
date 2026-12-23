@@ -7,9 +7,10 @@ import { EVERYDAY, FEEL, OPEN } from '../src/everyday.js';
 import { PACKS } from '../src/lang.js';
 import { CAPITALS } from '../src/talkdata.js';
 import { NAMED } from '../src/colours.js';
+import { UNIT_LINES } from '../src/maths.js';
 import { QUIZ } from '../src/riddles.js';
 const en = [], add = (...a) => en.push(...a);
-for (const f of ['mind.js', 'talk.js', 'talkdata.js', 'riddles.js', 'personal.js', 'rwanda.js', 'slang.js']) for (const row of fs.readFileSync(`src/${f}`, 'utf8').split('\n')) {
+for (const f of ['mind.js', 'talk.js', 'talkdata.js', 'riddles.js', 'maths.js', 'personal.js', 'rwanda.js', 'slang.js']) for (const row of fs.readFileSync(`src/${f}`, 'utf8').split('\n')) {
   if (row.trim().startsWith('//')) continue;
   for (const [, , t] of row.matchAll(/(['"])((?:(?!\1)[^\\]|\\.)*?[.?!])\1/g)) if (/^[A-Z0-9]/.test(t) && !t.replace('{N}', '').includes('{') && t.length > 2) add(t.replaceAll("\\'", "'"));
 }
@@ -17,7 +18,7 @@ for (const x of [...[...EVERYDAY, ...FEEL].flatMap((e) => e.say), ...Object.valu
 const nums = (n) => Array.from({ length: n }, (_, i) => String(i)), list = (t) => t.split(' ');
 for (const c of Object.keys(NAMED)) add(`${c[0].toUpperCase()}${c.slice(1)}. It suits me.`);
 add('Good morning.', 'Good afternoon.', 'Good evening.', 'Any time.', 'Until next time.', 'Yes?', 'Hello. What do you need?');
-add(...nums(100), ...list("hundred thousand million billion minus point oh o'clock second seconds minute minutes hour hours"), "It's", 'Battery at', 'percent.', 'percent, charging.', 'Tomorrow, up to', 'You got', 'out of 5.', 'A.', 'B.', 'C.');
+add(...nums(100), ...list("hundred thousand million billion minus point oh o'clock second seconds minute minutes hour hours"), "It's", 'Battery at', 'percent.', 'percent, charging.', 'Tomorrow, up to', 'About', 'x is', 'or', 'times', 'percent', ...UNIT_LINES('en'), 'You got', 'out of 5.', 'A.', 'B.', 'C.');
 for (const n of Object.values(NAMES)) add(`Do you mean ${n},`, `or ${n}?`);
 for (let n = 1; n < 32; n++) add(`the ${n}`);
 add(...list('Monday Tuesday Wednesday Thursday Friday Saturday Sunday'), ...list('January February March April May June July August September October November December').map((m) => `of ${m}`));

@@ -1,5 +1,6 @@
 // Listening, speaking, the camera and the flashlight.
-import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome } from './mind.js';
+import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome, thought } from './mind.js';
+import { think, split } from './think.js';
 import { PACKS } from './lang.js';
 import { ROUGH, BARE } from './name.js';
 import { voice } from './voice.js';
@@ -12,6 +13,8 @@ const touch = matchMedia('(pointer:coarse)').matches;
 
 // Short lines, so the music starts quickly. The title is on the player.
 const STYLES = { '': 'Something good. Coming up.', rap: 'Rap. Coming up.', afrobeats: 'Afrobeats. Coming up.', amapiano: 'Amapiano. Coming up.', rwandan: 'Rwandan music. Coming up.', gospel: 'Gospel. Coming up.', pop: 'Pop. Coming up.', 'R and B': 'R and B. Coming up.', reggae: 'Reggae. Coming up.', rock: 'Rock. Coming up.', chill: 'Something calm. Coming up.' };
+
+const THINKING = ['Let me think.', 'Give me a second.', 'Good question. One moment.'];
 
 export function initTalk(R) {
   const chat = $('#chat'), said = $('#said'), heard = $('#heard'), sign = $('#sign'), mic = $('#mic'), form = $('#ask'), box = $('#line'), open = $('#talk'), lens = $('#lens'), video = $('#lens video'), over = $('#lens canvas'), still = $('#lens img'), work = $('#work'), mute = $('#mute');
@@ -172,9 +175,9 @@ export function initTalk(R) {
   /* ---------- answering ---------- */
   // The song starts at once, softly, under the spoken line. iPhones play one sound at a time, so there the line is only shown.
   let missed = 0, misses = 0;
-  async function reply(text, spoken, others, act) {
+  async function reply(text, spoken, others, act, plainly) {
     heard.textContent = text; work.hidden = true;
-    const a = act ?? answer(text, { out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd }, others); const n = ++busy; ear.held = false;
+    const a = act ?? answer(text, { out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd, typed: !spoken, brain: !plainly && think.ready }, others); const n = ++busy; ear.held = false;
     if (!a) return;
     if (a.miss) { misses = Date.now() - missed < 30000 ? misses + 1 : 1; missed = Date.now(); if (spoken && misses > 2) { ear.until = 0; return state(); } } // probably not talking to us
     if (a.lang) { voice.tongue(a.lang); ear.ear = 0; voice.unlock(); voice.load(); tongues(); }
@@ -183,7 +186,7 @@ export function initTalk(R) {
     beat.stop();
     let line = a.say, v = a.v, then, quiet = false;
     const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); Array.isArray(s) ? tune.found(s) : tune.start(s); };
-    $('#chips').classList.toggle('all', a.do === 'help'); $('#find').hidden = true; $('#find').classList.remove('big'); links();
+    $('#chips').classList.toggle('all', a.do === 'help'); $('#find').hidden = true; $('#find').classList.remove('big'); links(); page();
     switch (a.do) {
       case 'play': { begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; if (phone && a.where !== 'youtube') spotify(a.style ? `${a.style} music` : 'top hits'); break; }
       case 'next': if (playing()) { tune.next(); line = 'Next one.'; quiet = apple; ear.sleepy = true; } else line = 'Next what? Ask me to play something first.'; break;
@@ -217,6 +220,14 @@ export function initTalk(R) {
       case 'knock': R.knock(); break;
       case 'lang': voice.tongue(a.to); ear.ear = 0; voice.unlock(); voice.load(); tongues(); break;
       case 'weather': [line, v] = await weather(a); if (n !== busy) return; break;
+      case 'think': {
+        const asked = think.ask(a.what, language()), soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
+        if (!soon) { await say(THINKING[n % THINKING.length]); if (n !== busy) return; }
+        const got = soon ?? await asked; if (n !== busy) return;
+        if (got.say) { const s = split(got.say, got.long); if (s.page) page(s.page); line = s.line ?? 'Done. It is on the screen, ready to copy.'; v = s.line ? null : [line]; thought(line, v ?? undefined); break; }
+        if (got.error === 'limit' || got.error === 'slow') { more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); line = got.error === 'slow' ? 'One moment. You ask faster than I think.' : 'I have done all my deep thinking for today. This one I can only look up.'; break; }
+        return reply(text, spoken, others, null, true); // no model: what it would have said on its own
+      }
       case 'look': more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); break;
       case 'verse': more(...a.source); break;
       case 'care': more('Find someone to talk to', 'https://findahelpline.com'); break;
@@ -243,6 +254,14 @@ export function initTalk(R) {
   }
   // Links shown under an answer.
   const links = (...on) => { for (const id of ['yt', 'sp', 'here', 'more']) $('#' + id).hidden = !on.includes(id); };
+  // Longer writing and code: on the page, with a button to copy it.
+  function page(text) {
+    const box = $('#page'), body = $('#page div'); box.hidden = !text; chat.classList.toggle('paper', !!text); body.replaceChildren(); if (!text) return;
+    text.split(/```\w*\n?/).forEach((t, i) => { if (!t.trim()) return; const e = document.createElement(i % 2 ? 'pre' : 'p'); e.textContent = t.trim(); body.append(e); });
+    const code = body.querySelectorAll('pre'); box.dataset.copy = code.length === 1 ? code[0].textContent : body.innerText; body.scrollTop = 0; $('#copy').textContent = 'Copy';
+  }
+  $('#copy').addEventListener('click', async () => { let ok = true; try { await navigator.clipboard.writeText($('#page').dataset.copy); } catch { ok = false; const r = document.createRange(); r.selectNodeContents($('#page div')); getSelection().removeAllRanges(); getSelection().addRange(r); } $('#copy').textContent = ok ? 'Copied' : 'Selected, now copy'; });
+  $('#fold').addEventListener('click', () => page());
   let wanted = '';
   const spotify = (what, big) => { wanted = what; $('#sp').href = `https://open.spotify.com/search/${encodeURIComponent(label(what))}`; $('#sp').textContent = big ? 'Play on Spotify' : 'Open in Spotify'; $('#find').classList.toggle('big', !!big); links('sp', big && 'here'); $('#find').hidden = false; };
   $('#here').addEventListener('click', () => { busy++; voice.unlock(); voice.stop(); reply(wanted, false, null, { do: 'search', what: wanted, where: 'youtube' }); });

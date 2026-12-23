@@ -11,6 +11,8 @@ import { colourOf, NAMED } from './colours.js';
 import { personal, LOCKED } from './personal.js';
 import { BIBLES, VERSES } from './verses.js';
 import { SUBJECTS, WISHES, IT, subjects, order, either } from './sense.js';
+import { think } from './think.js';
+import { calc, show } from './maths.js';
 export { NAME, CALLED, WAKE };
 
 /* ---------- what it remembers ---------- */
@@ -227,7 +229,7 @@ const KNOW = [
   [/weather|forecast|\brain(ing|y)?\b|temperature|umbrella|how (hot|cold|warm)|(hot|cold|warm|sunny) (outside|today|tomorrow|in )/, weather],
   [/riddle|puzzle|brain teaser/, riddle], [/\bquiz|trivia|test me|ask me (a |some )?questions?/, quiz], [/rock,? paper|paper,? scissors/, throwing],
   [/(play|want|let'?s|know|have|start).*\bgames?\b|^games?$|i'?m bored|i am bored/, () => ({ say: 'Then we play. Say riddle, quiz, or rock paper scissors.' })],
-  [/forget (me|my name|everything)|delete (my|me)/, () => { who = was = ''; store('arnan-who', ''); store('arnan-was', ''); return { say: 'Forgotten. We can start again.' }; }],
+  [/forget (me|my name|everything)|delete (my|me)/, () => { who = was = ''; think.forget(); store('arnan-who', ''); store('arnan-was', ''); return { say: 'Forgotten. We can start again.' }; }],
   [/(open|show|visit|see|go to|take me to|launch|look at|where is|about)\b.*\b(site|website|page|project|clothes|clothing|cars?|fashion)\b|^(open|show me|visit|launch) (?!the (glass|door|window))/, (t) => { const s = SITES.find(([re]) => re.test(t)); return s ? { do: 'site', url: s[1], title: s[2], say: s[3] } : /\b(site|website|project|work)s?\b/.test(t) ? { link: 'work', say: 'His other work is right here. Tap it. I will wait. I am good at waiting.' } : null; }],
   [/\b(arnan|he|him|his|your maker|the (student|maker|creator)|who (made|built))\b/, (t) => { const m = MAKER.find(([re]) => re.test(t)); return m ? { link: 'work', say: pick('mk', m[1]) } : null; }],
   [new RegExp(`^who('?s| is) ${NAME}$`, 'i'), (t, m, c) => direct('who are you', c)],
@@ -257,7 +259,7 @@ const RULES = [
   [/(turn|switch|put|shut).*(off|out).*(light|torch|flash)|(light|torch|flash)\w* off|lights out/, () => ({ do: 'light-off' })],
   [/flash ?light|torch|(turn|switch|put).*\blights?\b|\blights?\b on|need (some )?light|too dark|it'?s dark/, () => ({ do: 'light-on' })],
   [/(close|stop|turn off|switch off|shut).*(camera|looking|watching)|camera off|don'?t look/, () => ({ do: 'camera-off' })],
-  [/(photo|picture|selfie|pic\b|snap)/, () => ({ do: 'photo' })],
+  [/\b(photos?|pictures?|selfies?|pics?|snap)\b/, () => ({ do: 'photo' })],
   [/camera|can you see|do you see|look at me|see me|watch me/, () => ({ do: 'camera-on' })],
   [/(stop|cancel).*timer/, () => ({ do: 'timer-off', say: 'Timer cancelled.' })],
   [/timer|alarm|remind me|wake me|count ?down/, (t) => { const m = t.match(/(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|sixty) ?(second|minute|hour)/); if (!m) return { say: 'For how long?', ask: true, pend: { slot: 'timer' } }; const n = num(m[1]), s = n * { second: 1, minute: 60, hour: 3600 }[m[2]]; if (!(s > 0) || s > 10800) return { say: 'I can count up to three hours. Keep this page open for it.' }; if (lang !== 'en') return { do: 'timer', secs: s, say: `${lang === 'rw' ? `${PACKS.rw.unit[m[2]]} ${tidy(n)}` : `${tidy(n)} ${PACKS[lang].unit[m[2]]}`}. ${tr("I'll watch the clock.")}`, v: ["I'll watch the clock."] }; return { do: 'timer', secs: s, say: `${tidy(n)} ${m[2]}${n === 1 ? '' : 's'}. I'll watch the clock.`, v: [...spell(n), m[2] + (n === 1 ? '' : 's'), "I'll watch the clock."] }; }],
@@ -440,6 +442,20 @@ function solemn(r, t) {
   if (/^(oh )?(but )?(why|how come|explain|what do you mean|really|seriously|for real|are you|is (it|that))\b|\bmore\b/.test(t)) return { soft: true, do: 'look', what: SOLEMN, say: 'Tap here to open it.' };
   return r.soft && r.say !== said?.say || /thank|sorry/.test(t) ? { soft: true, say: 'I am here.' } : r;
 }
+// Sums, units, shapes and small equations, worked out in maths.js. The voice reads the numbers in English; other languages show them.
+const RULE = { pythagoras: 'In a right triangle, the two short sides squared add up to the long side squared.', coldest: 'Nothing gets that cold. It stops at minus 273 degrees.' };
+const WHOOPS = { zero: 'You divided by zero. That is how robots end up behind glass.', negative: 'No real number does that.', big: 'That number is too big, even for me.', half: 'That is only half an equation. Tell me what it equals.' };
+function sums(t) {
+  if (game) return null; const a = calc(t, lang), en = lang === 'en'; if (!a) return null; if (a.part) return back('Go ahead.', { join: t });
+  if (a.error) return WHOOPS[a.error] ? { soft: true, say: WHOOPS[a.error], g: a.error === 'zero' ? 'shake' : undefined } : null;
+  const num = (x) => { const [text, n, about] = show(x, lang), v = n === null ? null : spell(n); return { text: about ? `${{ en: 'about', fr: 'environ', it: 'circa', rw: 'hafi', zh: '约' }[lang]} ${text}` : text, v: v && (about ? ['About', ...v] : v) }; };
+  const out = (text, v, ...more) => ({ soft: true, say: [text, ...more.map(tr)].filter(Boolean).join(' '), v: en && v && !v.includes(null) ? [...v.flat(), ...more] : ['Here it is.', ...more] });
+  if (a.value) { const x = num(a.value), u = a.unit ?? ''; return out(`${a.sum && a.sum.length < 60 ? `${a.sum} ${/^about/.test(x.text) ? 'is' : '='} ` : ''}${a.frac && !x.text.startsWith(a.frac) ? `${a.frac}, ` : ''}${x.text}${u === 'percent' ? '%' : u ? `${lang === 'zh' ? '' : ' '}${u}` : ''}.`.replace(/^./, (c) => c.toUpperCase()), [x.v, ...(u ? [u] : [])], ...(a.why ? [a.why] : a.mixed ? ['Times and divide go first.'] : [])); }
+  if (a.roots) { if (!a.roots.length) return { soft: true, say: a.all ? 'Every number works there.' : 'No real number does that.' }; const l = a.roots.map(num); return out(`x = ${l.map((x) => x.text).join(` ${{ en: 'or', fr: 'ou', it: 'o', rw: 'cyangwa', zh: '或' }[lang]} `)}.`, ['x is', l[0].v, ...(l[1] ? ['or', l[1].v] : [])]); }
+  if ('yes' in a) { const w = a.yes ? 'Yes.' : 'No.'; return { soft: true, say: `${tr(w)}${a.parts ? ` ${a.text}.` : ''}`, v: a.parts && en ? [w, ...spell(a.parts[0]), 'times', ...spell(a.parts[1])] : [w] }; }
+  if (a.list) return out(`${a.list.join(', ')}.`, a.list.map((n) => spell(n)));
+  return { soft: true, say: a.why ?? RULE[a.rule] };
+}
 // One guess at what was said, in the language being spoken.
 function route(t, c) {
   if (!game) { const r = rename(t); if (r) return r; }
@@ -482,6 +498,8 @@ export function ready(raw) {
   if (game && /^(but |and )?why( was| is| am| not)?$/.test(t)) return 'more';
   if (game) return game.type === 'riddle' && /^(?:(?:um+|uh+|hmm+|maybe|is it|is that|it is|it'?s|that'?s|i think|i guess|i said|the answer is|c est|je pense que|a|an|the|un|une|le|la|like|but|because)(?: |$))+$/.test(lang === 'en' ? t : flat(t)) ? 'open' : 'short';
   const o = opener(t); if (o) { const k = unfinished(o[1]) ? 'open' : lang === 'en' && !direct(o[1], {}, true) ? 'none' : 'more'; return k; }
+  if (!pend) { const s = calc(t, lang); if (s && (s.part || !s.error || WHOOPS[s.error])) return s.part || s.error === 'half' ? 'open' : 'more'; }
+  if (think.big(t, lang)) return 'more';
   if (lang === 'en' && QUICK.test(t)) return 'quick';
   if (fine(t)) return 'sure';
   if (/^(what|why|how|who|where|when)$/.test(t)) return 'more';
@@ -507,6 +525,11 @@ export function answer(raw, c, others = []) {
   if (!t) return called ? { called: true, ...pick('y', [named('Yes', '?'), { say: 'I am here.' }, { say: 'Go ahead.' }, { say: 'Listening.' }]) } : null;
   const guesses = [t, ...others.map((o) => clean(o)[0]).filter((o) => o && o !== t)];
   if (game?.type === 'riddle') { const g = guesses.find((x) => fits(game.r, x) === 'yes'); if (g && !fits(game.r, t)) guesses.unshift(g); } // "a tower" may have been a towel
+  // Writing jobs, long questions and "why?" after a thought go to the language model, unless the subject is one we only answer ourselves.
+  const asked = raw.replace(CALLED, ' ').replace(/^[\s,.!]+/, '').trim(), calm = c.brain && !game && !think.grave(t) && !(topic === 'quiet' && Date.now() - since < 9e4), ponder = () => finish({ soft: true, do: 'think', what: asked }, t, c);
+  if (!game && /^(?:please |can you |could you |i want you to )*(?:build|make|create|code|design|program) (?:me |us )?(?:an?|my|the|some) (?:\w+ ){0,3}(?:web ?sites?|apps?|web ?pages?|video games?)\b/.test(t)) return finish({ soft: true, say: 'A whole website is too big a job from in here. Arnan builds those. Ask me for a small piece instead.' }, t, c);
+  if (calm && ask !== 'name' && (think.writes(t, lang) || think.big(t, lang) || think.follows(t))) return ponder();
+  if (!game && !pend) for (const g of guesses) { const r = sums(g); if (r) return finish(r, g, c); }
   const second = !!pend?.again; if (pend && !game) for (const g of guesses) { const p = pend, r = settle(g, c); if (r) return finish(r, g, c); pend = p; }
   pend = null;
   if (after && !game) { const l = after; after = ''; if (t.split(' ').length < 6 && t.length < 40 && !unfinished(t) && !opener(t) && !(PACKS[lang] ? PACKS[lang].find(t) : direct(t, {}, true))) return finish({ soft: true, say: l }, t, c); }
@@ -520,6 +543,7 @@ export function answer(raw, c, others = []) {
   const asks = /^(who|what|where|when|which|how|is|are|does|do|did|can(?! you)|tell me about|define)\b/.test(t);
   const long = t.replace(/\s/g, '').length > 4;
   if (long && top >= (p?.sure ?? .82)) { const r = direct(best[1], c); if (r) return finish(r, best[1], c); }
+  if (calm && t.length > 2 && (think.asks(t, lang) || think.asks(flat(t), lang) || ((called || c.typed) && t.split(' ').length > 1 | lang === 'zh'))) return ponder();
   // a thing we know, in a sentence we do not: one is clear enough, two need a question
   const about = lang === 'en' && !(asks && t.split(' ').length > 4) ? subjects(t) : [];
   if (about.length === 1) { const r = direct(order(about[0], t), c); if (r) return finish(r, t, c); }
@@ -533,6 +557,8 @@ export function answer(raw, c, others = []) {
   const o = pick('offer', T.OFFERS.map((x) => x[0])); offer = T.OFFERS.find((x) => x[0] === o)[1];
   return { do: bored > 1 ? 'help' : undefined, miss: true, say: o };
 }
+// What it said after thinking, for "say that again".
+export const thought = (say, v) => { said = { say, v }; };
 // The first words when the panel opens.
 export function welcome(out) {
   if (out) return { say: 'You called? I am right here.' };

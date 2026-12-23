@@ -56,7 +56,7 @@ export const EVERYDAY = [
     say: [
       ['I am a robot. But this conversation is real.', 'Je suis un robot. Mais cette conversation est bien réelle.', 'Ndi robo. Ariko iki kiganiro ni ukuri.', 'Sono un robot. Ma questa conversazione è vera.', '我是机器人，但我们的对话是真的。'],
       ['Not human. Just a robot with good manners.', 'Pas humain. Juste un robot bien élevé.', 'Sindi umuntu. Ndi robo ifite ikinyabupfura.', 'Non sono umano. Solo un robot educato.', '我不是人，只是一个有礼貌的机器人。'],
-      ['I am a few clever pictures and a list of answers. But I do it with feeling.']],
+      ['I am a computer program with a face. Nobody is hiding in here. But I do it with feeling.', "Je suis un programme avec un visage. Personne ne se cache ici. Mais j'y mets du coeur.", 'Ndi porogaramu ya mudasobwa ifite isura. Nta muntu wihishe hano.', 'Sono un programma con una faccia. Qui dentro non si nasconde nessuno. Ma ci metto il cuore.', '我是一个有脸的电脑程序。这里没有藏着真人。']],
     fr: "es-tu réel|tu es réel|tu es vivant|tu es humain|es-tu humain|tu es un robot|es-tu un robot|tu as des sentiments|une vraie personne", rw: 'uri umuntu|uri robo|uri robot|uri muzima koko|ubaho koko|ufite ibyiyumvo', it: 'sei reale|sei vero|sei umano|sei un robot|sei vivo|hai sentimenti|una persona vera', zh: '你是真的吗|你是真人吗|你是人吗|你是机器人|你有感情|你是活的' },
   { cmd: 'do you have friends',
     en: /(have|got) (a |any |many )?(friends?|best friend)|who('?s| is| are) your (best )?friends?/,

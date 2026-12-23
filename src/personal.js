@@ -1,5 +1,5 @@
-// About Arnan and the people around him. Nobody's name or details belong in this file: the code is public, and Max does
-// not know them. Questions about family get a friendly "ask Arnan himself" instead of a web search.
+// About Arnan and the people around him. The code is public, so only what Arnan chose to share is here: his sisters'
+// first names. Nothing else about his family belongs in this file. Other questions get a friendly "ask Arnan himself".
 const FAMILY = {
   en: "(?:(?:little|small|big|older|younger|baby|twin|only|own|real) )*(?:sisters?|brothers?|siblings?|parents?|mothers?|fathers?|mum|mom|mommy|mummy|dad|daddy|family|cousins?|uncles?|aunt(?:ie|y)?s?|grand(?:ma|pa|mother|father|parents)|relatives|wife|girl ?friend|boy ?friend|crush|kids|children|best friends?)",
   fr: '(?:petites? |petits? |grandes? |grands? )?(?:soeurs?|freres?|parents?|mere|pere|maman|papa|famille|cousine?s?|copine|petite amie|enfants?)',
@@ -25,8 +25,10 @@ const RULES = {
 };
 export const LOCKED = 'Arnan locked me in here, and I love him too much to complain. But if you find the key, call me.', KEY = 'Aight, bet.';
 const KIN = 'Family gets the best seat. Ask me anything, except family secrets.', PRIVATE = 'That information is confidential. You will have to ask Arnan himself.';
+const SISTERS = { en: /\bsisters?\b|\bsiblings?\b/, fr: /soeur/, it: /sorell/, rw: /bashiki|mushiki/, zh: /妹|姐/ };
+const SIS = ['That information is confidential.', 'But since you asked.', 'Ornella, Alma and Ariella. They are the only people who can boss Arnan around.'];
 const JOKE = ['That information is confidential.', 'But since you asked.', 'They are the only people who can boss Arnan around. The names, he has to tell you himself.'];
 export function personal(t, l) {
   const R = RULES[l]; if (R.key.test(t)) return { offer: 'open', soft: true, say: KEY };
-  if (R.kin.test(t)) return { g: 'nod', say: KIN }; if (R.ask.test(t) || (/arnan|阿尔?[南兰难]/.test(t) && NEAR[l].test(t))) return FOLK[l].test(t) ? { list: JOKE } : { say: PRIVATE }; return R.why.test(t) ? { say: LOCKED } : null;
+  if (R.kin.test(t)) return { g: 'nod', say: KIN }; if (R.ask.test(t) || (/arnan|阿尔?[南兰难]/.test(t) && NEAR[l].test(t))) return SISTERS[l].test(t) ? { list: SIS } : FOLK[l].test(t) ? { list: JOKE } : { say: PRIVATE }; return R.why.test(t) ? { say: LOCKED } : null;
 }
