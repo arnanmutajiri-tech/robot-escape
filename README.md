@@ -2,6 +2,8 @@
 
 A robot is stuck behind your screen. It sees your cursor, puts its hands on the glass, and wants out. "Fungura" is Kinyarwanda for "open".
 
+**Live:** https://robot-escape.vercel.app
+
 Scroll through four chapters: **Wake**, **Reach**, **Crack**, **Out**. Hold your cursor (or finger) on its palm to break the glass. Press `F` for full view.
 
 ## How it works
