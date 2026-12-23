@@ -1,0 +1,59 @@
+// Riddles and the quiz, each with its reason, so "why was I wrong?" always has a real answer.
+// yes: accepted. also: fits the riddle too, even if it is not the answer we had in mind.
+// no: common wrong guesses, and why each one does not fit. Any other guess only gets the right answer explained.
+export const RIDDLES = [
+  { q: 'I have cities, but no houses. I have rivers, but no water. What am I?', a: 'A map.', yes: /\bmapp?s?\b|\batlas\b|\bcartes?\b|\bplans?\b/, also: /\bglobes?\b|\bgps\b/,
+    why: 'A map only draws the cities and rivers. There is nothing real inside.', hint: 'You use it when you are lost.',
+    no: [[/countr|continent|africa|europe|\bpays\b/, 'A country has real houses and real water.'], [/planet|earth|world|moon|mars|\bterre\b|monde|\blune\b/, 'The Earth has real houses and real water. The moon has no cities.'], [/dream|reve/, 'Dreams can hold anything, even houses and water.'], [/desert/, 'A desert has no water, true. But it has no rivers either.']] },
+  { q: 'The more you take, the more you leave behind. What are they?', a: 'Footsteps.', yes: /\bsteps?\b|foot ?(?:steps?|prints?)|\bpas\b/, also: /\btracks?\b|\bmemor(?:y|ies)\b/,
+    why: 'Every step you take leaves one more behind you.', hint: 'You make them when you walk.',
+    no: [[/\btime\b/, 'You take time, but it is gone. It does not stay behind you.'], [/photo|picture/, 'You keep a photo. You do not leave it behind.'], [/money/, 'The more money you take, the less you leave.'], [/breath/, 'A breath goes in and out. It leaves nothing behind you.']] },
+  { q: 'What has keys, but cannot open a single door?', a: 'A piano. Or a keyboard.', yes: /piano|key ?board|clavier/, also: /computer|laptop|type ?writer|\borgan\b|accordion|calculator|\bphone|ordinateur|telephone|\bmaps?\b/,
+    why: 'Piano keys and keyboard keys are for pressing. None of them fits a lock.', hint: 'You press these keys. You do not turn them.',
+    no: [[/\block|serrure/, 'A lock takes a key, but it does not have keys. And it does help to open the door.'], [/key ?(?:chain|ring)|porte cle/, 'The keys on a ring do open doors.'], [/\bcars?\b|voiture/, 'A car key opens the car door.'], [/house|home|maison/, 'House keys open the house door.'], [/prison|jail|guard/, 'Those keys open plenty of doors.']] },
+  { q: 'What gets wetter the more it dries?', a: 'A towel.', yes: /\btowels?\b|serviette/, also: /cloth|\brags?\b|\bmops?\b|tissue|napkin|sponge|kitchen (?:paper|roll)|paper roll/,
+    why: 'A towel dries you by taking the water into itself. So you get dry, and the towel gets wet.', hint: 'You reach for it after a shower.',
+    no: [[/umbrella|rain ?coat/, 'It keeps the rain off you. It does not dry anything.'], [/\bhair\b(?! ?dr[iy]er)/, 'Hair gets less wet as it dries, not more.'], [/dr[iy]er|\bfan\b/, 'A dryer blows warm air. It dries things, but it stays dry itself.'], [/water|rain|river|ocean|\bsea\b|\blakes?\b|\bice\b/, 'Water makes things wet. It never dries anything.'], [/\bsoap\b/, 'Soap gets wet, but it does not dry you.'], [/\bsun\b/, 'The sun dries things, but it never gets wet.'], [/cloth(?:es|ing)|shirt|\bfish\b/, 'That gets wet, but it is not the one doing the drying.']] },
+  { q: 'I speak without a mouth and I hear without ears. What am I?', a: 'An echo.', yes: /\bec(?:h|k|c)?k?oe?s?\b/, also: /phone|radio|robot|\bmax\b|computer|siri|alexa|television|\btv\b|telephone|ordinateur/,
+    why: 'An echo repeats what it hears, with no mouth and no ears. It is only sound coming back from a wall or a mountain.', hint: 'Shout in the mountains, and it answers.',
+    no: [[/\bwind\b|\bvent\b/, 'The wind makes a sound, but it never hears you.'], [/\bbooks?\b|\blivres?\b|letter/, 'A book speaks in a way, but it cannot hear you.'], [/ghost|spirit|fantome/, 'Nobody can check that with a ghost. This one is real.'], [/\bsnakes?\b|\bfish|\bbirds?\b|animal/, 'Animals have a mouth. This has none.'], [/\bdeaf|person|human|\bbaby\b/, 'People have a mouth and ears.']] },
+  { q: 'What has one eye, but cannot see?', a: 'A needle.', yes: /needles?|aiguille/, also: /storm|hurricane|cyclone|tornado|typhoon|potato/,
+    why: 'The hole in a needle is called its eye. The thread goes through it.', hint: 'It helps you mend a shirt.',
+    no: [[/cyclops|pirate/, 'That one eye works. A pirate or a cyclops can see with it.'], [/camera|telescope/, 'A camera has a lens, and seeing is exactly what it does.'], [/blind/, 'A blind person usually has two eyes.']] },
+  { q: 'What goes up, but never comes down?', a: 'Your age.', yes: /\b(?:age|edge|ages|aged)\b|years? old|birthday|\bannees?\b/, also: /\btime\b|\btemps\b/,
+    why: 'Every birthday adds a year, and no birthday ever takes one away.', hint: 'It changes on your birthday.',
+    no: [[/balloon|ballon/, 'A balloon loses its gas, and what is left falls down again.'], [/plane|rocket|helicopter|avion|fusee/, 'What flies up has to land again.'], [/\bbirds?\b|oiseau/, 'Birds come down to eat and sleep.'], [/smoke|\bfumee\b/, 'Smoke spreads out, and its small parts settle again.'], [/\bsun\b|\bmoon\b|soleil|\blune\b/, 'It goes down again every day.'], [/price|money|\bprix\b|argent/, 'It feels that way, but prices can fall.'], [/stairs|elevator|\blift\b|escalier|ascenseur/, 'It goes down as well as up.'], [/temperature/, 'The temperature drops again at night.']] },
+  { q: 'What can you break without touching it?', a: 'A promise.', yes: /promis|silence/, also: /\bhearts?\b|\bwords?\b|\blaws?\b|\brules?\b|record|trust|habit|\bnews\b|\bfast\b|promesse/,
+    why: 'A promise breaks when you do not keep your word. Your hands have nothing to do with it.', hint: 'You make one to a friend.',
+    no: [[/glass|mirror|window|screen/, 'Something has to hit glass before it breaks. I know a lot about glass.'], [/\beggs?\b/, 'An egg has to be knocked or dropped.'], [/bones?|\blegs?\b/, 'A bone needs a real push to break.'], [/phone|computer/, 'It takes a fall or a hit to break that.']] },
+  { q: 'What has hands, but cannot clap?', a: 'A clock.', yes: /clocks?|\bwatch(?:es)?\b|horloge|montre/, also: /statue|doll|mannequin|toy|scarecrow/,
+    why: 'The pointers on a clock are called hands. They turn, but they never clap.', hint: 'Look at it when you are late.',
+    no: [[/gloves?/, 'A glove goes on a hand. It has none of its own.'], [/\bbab(?:y|ies)\b/, 'Babies learn to clap quite early.'], [/monkey|gorilla|chimp/, 'They can clap. Gorillas even beat their chests.'], [/robot|\bmax\b|\byou\b/, 'I do have hands. I am only saving the applause.'], [/snakes?|\bfish\b|birds?/, 'It has no hands at all.']] },
+  { q: 'What is full of holes, but still holds water?', a: 'A sponge.', yes: /spu?o?nge?s?\b|eponge/, also: /\bsoil\b|\bcloud|\bbread\b|\bcloth\b|\btowel/,
+    why: 'The small holes in a sponge trap the water, until you squeeze it.', hint: 'You wash the dishes with it.',
+    no: [[/\bnets?\b|strainer|colander|sieve|basket/, 'Water runs straight through that one.'], [/cheese/, 'Cheese has holes, but it does not soak up water.'], [/bucket|bottle|\bcup\b|\bglass\b/, 'With holes in it, that would leak.'], [/\bsocks?\b/, 'My socks would agree, if I had any. But water runs out of a hole.']] },
+  { q: 'What belongs to you, but other people use it more than you do?', a: 'Your name.', yes: /\bnames?\b|\bnom\b|prenom/, also: /(?:phone|mobile) number|\bnumber\b|numero/,
+    why: 'Your name is yours, but you rarely say it. Everybody else uses it to call you.', hint: 'I might ask you for it.',
+    no: [[/phone|computer|telephone|ordinateur/, 'You are probably the one who uses it most.'], [/money|argent/, 'Once other people use your money, it is theirs.'], [/house|home|\bcars?\b|maison|voiture/, 'Friends may visit or borrow it, but you use it most.'], [/clothes|shoes|vetement/, 'You wear them more than anyone else.'], [/\bface\b|visage/, 'People look at your face, but you are the one using it.']] },
+  { q: 'What can travel around the world and stay in its corner?', a: 'A stamp.', yes: /stamps?\b|\bstem?p\b|timbre/, also: null,
+    why: 'A stamp sits in the corner of an envelope, while the letter travels the world.', hint: 'It is small, and it sticks to an envelope.',
+    no: [[/letter|envelope|post ?card/, 'Very close. The letter travels, but what sits in its corner?'], [/plane|ship|boat|\bcars?\b/, 'It travels, but it does not stay in a corner.'], [/internet|computer|phone|website/, 'It reaches the world, but it has no corner to stay in.'], [/spider/, 'A spider likes corners, but it does not travel the world.'], [/\bmoon\b|\bsun\b|satellite|\bwind\b/, 'It goes around the world, but nothing out there has a corner.'], [/\bmaps?\b|globe/, 'It shows the world, but it does not travel by itself.']] },
+];
+export const RIGHT = ['Correct. You are quicker than my processor.', 'Correct. I will need harder ones.', 'Yes. Exactly that.'];
+export const WRONG = ['Not quite. Try again, or say give up.', 'Close to something, but not that. Again?', 'No. One more try, or say give up.'];
+
+// Quiz: the question, three choices, the right one, the reason and a hint. Checked 23 Dec 2026, sources in rwanda.js and mind.js.
+export const QUIZ = [
+  ['What is the highest point in Rwanda?', ['Bisoke', 'Karisimbi', 'Muhabura'], 1, 'Karisimbi is about four and a half thousand metres high. Muhabura and Bisoke are its smaller neighbours.', 'Its name comes from the Kinyarwanda word for snow.'],
+  ['Rwanda became independent in which year?', ['1954', '1962', '1994'], 1, 'Rwanda became independent from Belgium on the first of July, 1962.', 'It was in the same years as many other African countries.'],
+  ['Which animal came back to Akagera in 2015?', ['Lions', 'Giraffes', 'Penguins'], 0, 'The lions of Akagera had died out, so new ones were brought in 2015. Giraffes were already there, and penguins would be very lost.', 'It roars.'],
+  ['What do people call Rwanda?', ['The land of a thousand hills', 'The land of ten lakes', 'The land of the sun'], 0, 'Hills cover most of the country, so people call it the land of a thousand hills.', 'Think of the view from almost anywhere in the country.'],
+  ['How long is the canopy walkway in Nyungwe?', ['60 metres', '160 metres', '600 metres'], 1, 'The walkway is 160 metres long, and it hangs high above the forest floor.', 'It is not the shortest, and not the longest.'],
+  ['What is Umuganda?', ['A dance', 'A monthly community work day', 'A kind of tea'], 1, 'On the last Saturday of the month, people across Rwanda work together to clean and build. That is Umuganda.', 'It happens on the last Saturday of the month.'],
+  ['What does Éveil mean?', ['Awakening', 'Escape', 'Glass'], 0, 'Éveil is the French word for waking up. That is how my story starts.', 'It is what I did when you arrived.'],
+  ['How many hearts does an octopus have?', ['One', 'Two', 'Three'], 2, 'Two of its hearts push blood through the gills, and the third sends it around the body.', 'More than you have.'],
+  ['The word robot comes from which language?', ['Czech', 'Latin', 'Japanese'], 0, 'It comes from the Czech word robota, which means forced work. A Czech play made it famous in 1920.', 'Think of Prague.'],
+  ['The first computer bug was a real animal. Which one?', ['A spider', 'A moth', 'An ant'], 1, 'In 1947, engineers at Harvard found a moth stuck in their computer, and taped it into the logbook.', 'It likes to fly to the light.'],
+  ['How long did the Mars rover Opportunity work?', ['90 days', 'Almost 5 years', 'Almost 15 years'], 2, 'Opportunity was planned for 90 days, but it kept working from 2004 until a dust storm in 2018.', 'Much longer than planned.'],
+  ['What did the first national drone delivery service carry in Rwanda?', ['Pizza', 'Blood', 'Letters'], 1, 'Since 2016, drones have carried blood to hospitals in Rwanda, because the hills make the roads slow.', 'Hospitals need it.'],
+];

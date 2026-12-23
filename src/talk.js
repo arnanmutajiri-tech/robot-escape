@@ -8,7 +8,6 @@ const $ = (q) => document.querySelector(q);
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const touch = matchMedia('(pointer:coarse)').matches;
-const COLOURS = { red: [1.1, .16, .1], blue: [.2, .45, 1.2], green: [.25, 1.1, .4], gold: [1.05, .66, .2], yellow: [1.1, .95, .2], purple: [.7, .3, 1.2], pink: [1.15, .4, .8], white: [1.05, 1.05, 1.05], orange: [1.15, .45, .1] };
 
 // Short lines, so the music starts quickly. The title is on the player.
 const STYLES = { '': 'Something good. Coming up.', rap: 'Rap. Coming up.', afrobeats: 'Afrobeats. Coming up.', amapiano: 'Amapiano. Coming up.', rwandan: 'Rwandan music. Coming up.', gospel: 'Gospel. Coming up.', pop: 'Pop. Coming up.', 'R and B': 'R and B. Coming up.', reggae: 'Reggae. Coming up.', rock: 'Rock. Coming up.', chill: 'Something calm. Coming up.' };
@@ -188,7 +187,7 @@ export function initTalk(R) {
       case 'all-off': tune.stop(); await light(false); release(); break;
       case 'volume': loud = a.up ? 100 : 35; break;
       case 'timer-off': clearTimeout(timer); timerEnd = 0; break;
-      case 'eyes': R.tint = COLOURS[a.colour] ?? null; break;
+      case 'eyes': R.tint = a.tints?.[0] ?? null; R.tints = a.tints ?? null; break;
       case 'knock': R.knock(); break;
       case 'lang': voice.tongue(a.to); ear.ear = 0; voice.unlock(); voice.load(); tongues(); break;
       case 'weather': [line, v] = await weather(a); if (n !== busy) return; break;

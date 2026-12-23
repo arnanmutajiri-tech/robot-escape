@@ -6,6 +6,8 @@ import { RWANDA, ABOUT_RWANDA, VISIT, SITES, MAKER, PLACES } from './rwanda.js';
 import { PACKS, SWITCH, near, flat } from './lang.js';
 import { EVERYDAY, FEEL, OPEN, OPENERS, BACK, OPEN_END, QUICK } from './everyday.js';
 import { SLANG, plain } from './slang.js';
+import { RIDDLES, QUIZ, RIGHT, WRONG } from './riddles.js';
+import { colourOf, NAMED } from './colours.js';
 import { BIBLES, VERSES } from './verses.js';
 import { SUBJECTS, WISHES, IT, subjects, order, either } from './sense.js';
 export { NAME, CALLED, WAKE };
@@ -82,31 +84,74 @@ const song = (t, rest) => {
 };
 
 /* ---------- games ---------- */
-const riddle = () => { const r = pick('riddle', T.RIDDLES.filter((x) => lang === 'en' || PACKS[lang].say[x[0]])); game = { type: 'riddle', r, tries: 0 }; return { k: 'riddle', say: r[0] }; };
+// What was just asked, kept after the answer so "why?" still has something to explain:
+// sol = the right answer, why = the reason, no = why the visitor's own guess does not fit (if we know), ok = did they get it.
+let quizzed = null;
+const lines = (g, ...v) => { v = v.filter(Boolean); return { ...g, say: v.map(tr).join(' '), v }; };
+const riddle = () => { const r = pick('riddle', RIDDLES.filter((x) => lang === 'en' || PACKS[lang].say[x.q])); quizzed = null; game = { type: 'riddle', r, tries: 0 }; return { k: 'riddle', say: r.q }; };
 const question = (first) => { const q = game.left.pop(), l = ['A', 'B', 'C'], text = `${q[0]} ${q[1].map((x, i) => `${l[i]}. ${x}${/[.?!]$/.test(x) ? '' : '.'}`).join(' ')}`; game.q = q; return { say: `${first ? `${first} ` : ''}${text}`, v: [...(first ? [first] : []), q[0], ...q[1].flatMap((x, i) => [`${l[i]}.`, `${x}.`])] }; };
-const quiz = () => { game = { type: 'quiz', left: T.QUIZ.slice().sort(() => Math.random() - .5).slice(0, 5), score: 0, n: 0 }; return { ...question('Five questions. Say A, B or C.'), k: 'quiz' }; };
+const quiz = () => { quizzed = null; game = { type: 'quiz', left: QUIZ.slice().sort(() => Math.random() - .5).slice(0, 5), score: 0, n: 0 }; return { ...question('Five questions. Say A, B or C.'), k: 'quiz' }; };
+
+// "Is it a towel?", "I think it's the towel": what is left is the guess itself.
+const guessOf = (t) => (lang === 'en' ? t : flat(t)).replace(/^(?:(?:hmm+|um+|uh+|oh|okay|ok|well|so|then|no|wait|maybe|perhaps|probably|like|is it|is that|would it be|could it be|can it be|it is|it'?s|its|that'?s|that is|this is|they are|they'?re|are they|i think|i guess|i would say|i'?d say|i said|i say|i mean|my (?:answer|guess) is|the answer is|answer|must be|might be|it (?:must|might|could|should) be|it has to be|c est|est ce que c est|je pense(?: que)?|je crois(?: que)?|je dirais|peut etre|la reponse est|a|an|the|your|my|un|une|le|la|les|l|des|ton|mon) )+/, '').replace(/ (?:right|correct|maybe|i think|i guess|is it|please|then|non|peut etre)$/, '');
+// Close sounds count too: "a tower" for a towel.
+const fits = (r, t) => { const g = guessOf(t); if (r.yes.test(g)) return 'yes'; if (r.no.some(([re]) => re.test(g))) return ''; if (r.also?.test(g)) return 'also'; const w = flat(tr(r.a)).replace(/\./g, '').split(' ').filter((x) => x.length > 3); return g.split(' ').length < 4 && g.split(' ').some((x) => x.length > 2 && w.some((y) => near(x, y) >= .8)) ? 'yes' : ''; };
+const reason = (r, t) => { const g = guessOf(t); return r.no.find(([re]) => re.test(g))?.[1] ?? ''; };
+
+// "Why?", "how come", "why was I wrong", "why is it a towel", "explain it": yes when nothing else is being asked.
+const ASKS = /^(?:(?:but|and|so|oh|ok|okay|wait|no|please|max|can you|could you|tell me|just|then|mais|et|dis moi|tu peux) )*(why|how|explain|pourquoi|comment|explique(?:r)?(?: moi)?|what do you mean|what'?s wrong with|i (?:don'?t|do not|didn'?t) (?:get|understand)|(?:that|it) (?:doesn'?t|does not|makes no) (?:make )?sense|makes no sense|je (?:ne )?comprends pas|kubera iki|kuki)\b(.*)$/;
+const FREE = new Set("come so was am is did do does it its it's that that's this these they i i'm my your answer guess not isn't wasn't wrong right correct incorrect bad me the a an to get got one riddle question quiz again please though say you said mean be again of in for with then can can't work fit exactly really true false c est ce que j ai tort faux la reponse une un je me suis trompe pas ca moi devinette bon".split(' '));
+const asksWhy = (t) => { const m = (lang === 'en' ? t : flat(t)).match(ASKS); if (!m) return false; const known = quizzed ? `${quizzed.guess} ${quizzed.sol}`.toLowerCase().replace(/[.]/g, '').split(' ') : []; return m[2].trim().split(' ').every((w) => !w || FREE.has(w) || known.includes(w)); };
+const mine = (t) => /wrong|incorrect|\bnot\b|n't|bad|tort|faux|trompe|\bpas\b|wrong with/.test(t); // about their own answer
+function explain(t) { // after the answer is known
+  const z = quizzed; if (!z) return null;
+  if (asksWhy(t)) { const no = !z.ok && (mine(t) || !z.told) && z.no, sol = !z.ok && (mine(t) || no); z.told = true; return lines({ soft: true }, no, sol && 'The answer is.', sol && z.sol, z.why); }
+  if (/^(?:so |and |but |wait )*(?:what (?:was|is|'?s)|what'?s|tell me|give me) (?:the |that )?(?:right |correct |real )?(?:answer|solution)(?: again| then)?$|^(?:c etait quoi|quelle (?:est|etait) la reponse)/.test(lang === 'en' ? t : flat(t))) return lines({ soft: true }, 'The answer is.', z.sol, z.why);
+  const x = lang === 'en' ? t : flat(t);
+  if (/^(?:but |no |nah |hey |well |yes |and )*(?:(?:that|it|this)(?:'?s| is| was) (?:exactly |literally |just )?what i (?:said|told you|meant|answered)|i (?:just |already |literally )?(?:said|told you)(?: that| it| so| the same(?: thing)?)?|(?:it'?s|that'?s) the same(?: thing| answer)?|same thing|i was right|c est ce que j ai dit|je l ai dit|j avais raison)(?: right| though| bro| max| no)*$/.test(x)) {
+    if (z.ok) return { soft: true, g: 'nod', say: 'Yes, and it counted. You were right.' };
+    if (z.r && z.all?.some((g) => fits(z.r, g) || flat(tr(z.r.a)).replace(/\W+$/, '').split(' ').some((w) => w.length > 2 && guessOf(g).split(' ').some((y) => near(y, w) >= .6)))) { z.ok = true; return { soft: true, g: 'nod', say: 'Then you were right, and I heard you wrong. Well done.' }; }
+    const heard = guessOf(z.guess ?? ''); return heard ? { soft: true, say: `${tr('I heard something else.')} “${heard}”. ${[z.no, 'The answer is.', z.sol, z.why].filter(Boolean).map(tr).join(' ')}`, v: ['I heard something else.', z.no, 'The answer is.', z.sol, z.why].filter(Boolean) } : lines({ soft: true }, 'The answer is.', z.sol, z.why);
+  }
+  if (!z.ok && z.r && /\b(i said|i told you|i meant|i was saying|but it'?s|but i|you heard|i answered|j ai dit)\b/.test(lang === 'en' ? t : flat(t)) && fits(z.r, x.replace(/^.*\b(i said|i told you|i meant|i was saying|it'?s|but i|i answered|j ai dit)\b/, '').trim())) { z.ok = true; return { soft: true, g: 'nod', say: 'Then you were right, and I heard you wrong. Well done.' }; }
+  return null;
+}
 const RPS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 const throwing = () => { game = { type: 'rps', me: 0, you: 0 }; return { k: 'rps', say: 'Rock, paper, scissors. I have chosen. Your turn.' }; };
 function play(t) {
   if (/^(stop|quit|exit|enough|no more|cancel|end|leave|bye)\b|stop (the )?(game|quiz)|i'?m done/.test(t)) { const g = game; game = null; return g.type === 'rps' && g.me + g.you ? { say: g.me > g.you ? 'I won. The glass is proud of me.' : g.me < g.you ? 'You won. Do not tell the other robots.' : 'A draw. We are equally unemployed.' } : { say: 'Alright. We can play another time.' }; }
   if (game.type === 'riddle') {
-    const [, re, sol] = game.r;
-    if (re.test(t)) { game = null; return { k: 'riddle', g: 'nod', say: pick('right', T.RIGHT) }; }
-    if (/give up|tell me|answer|i don'?t know|no idea|dunno|solution|^(pass|skip|next|what is it|what)$/.test(t) || game.tries++ > 1) { game = null; return { k: 'riddle', say: `${tr('The answer is.')} ${tr(sol)}`, v: ['The answer is.', sol] }; }
-    if (/hint|clue|help/.test(t)) return { say: 'Read it slowly. The trick is in the first half.' };
-    if (/repeat|again/.test(t)) return { say: game.r[0] };
-    return t.split(' ').length < 9 && !direct(t, {}, true) ? { g: 'shake', say: pick('wrong', T.WRONG) } : null;
+    const r = game.r, f = fits(r, t), over = (ok, guess = t) => { quizzed = { r, sol: r.a, why: r.why, ok, no: game.no, guess, all: game.all }; game = null; };
+    if (/give up|^(tell|give|show) me( the (answer|solution))?$|(what('?s| is| was)|tell me|give me|say) the (answer|solution)|i (don'?t|do not) (know|have a clue)|no (idea|clue)|dunno|^(pass|skip|next|what is it|what|solution|the answer|answer|answer please|you tell me|just tell me|reveal( it)?)$/.test(t)) { over(false, game.guess ?? ''); return lines({ k: 'riddle' }, 'The answer is.', r.a, r.why); }
+    if (/^(another|next|new|a new|a different|give me another|one more)( one| riddle)*$/.test(t)) return riddle();
+    if (f) { over(true); return f === 'yes' ? { k: 'riddle', g: 'nod', say: pick('right', RIGHT) } : lines({ k: 'riddle', g: 'nod' }, 'That fits too, so it counts. I was thinking of this.', r.a, r.why); }
+    if (asksWhy(t) || /^why (was|am|is) /.test(t)) { // still guessing: why that one does not fit, without the answer if we can
+      if (game.no && !game.told) { game.told = true; return lines({}, 'Not that one. Here is why.', game.no, 'Try again, or say give up.'); }
+      if (!game.tries) return { say: r.hint }; const no = game.no; over(false, game.guess ?? ''); return lines({ k: 'riddle' }, no, 'The answer is.', r.a, r.why);
+    }
+    if (/\b(hint|clue|help)\b/.test(t)) return { say: r.hint };
+    if (/^(hmm+|um+|uh+|let me think|wait|hold on|one (second|moment|minute)|give me a (second|moment|minute)|i'?m thinking|thinking)\b/.test(t) && t.split(' ').length < 6) return { say: 'Take your time.' };
+    if (/repeat|again|what was the (question|riddle)|say it/.test(t)) return { say: r.q };
+    // A guess can sound like a question about something else ("an umbrella", "is it the weather"). Only a real order ends the game.
+    if (/^(play|put|stop|open|close|turn|make|change|switch|set|start|show|sing|tell me|give me|speak|take|call me|what|who|where|when|which|how|can you|could you|will you|do you|are you|i want|let'?s|thank|good (morning|night)|goodbye)\b/.test(t) && direct(t, {}, true)) return null;
+    if (t.split(' ').length > 14) return null;
+    game.no = reason(r, t); game.guess = t; game.told = false; (game.all ??= []).push(t);
+    if (game.tries++ > 1) { const no = game.no; over(false); return lines({ k: 'riddle', g: 'shake' }, no, 'The answer is.', r.a, r.why); }
+    return { g: 'shake', say: pick('wrong', WRONG) };
   }
   if (game.type === 'quiz') {
-    const [, opts, right] = game.q, w = t.replace(/\b(option|answer|letter|number|i think|it'?s|is|the|maybe)\b/g, ' ').trim();
-    if (/repeat|again/.test(t)) { game.left.push(game.q); return question(); }
+    const [, opts, right, , hint] = game.q, w = t.replace(/\b(option|answer|letter|number|i think|it'?s|is|the|maybe)\b/g, ' ').trim();
+    const repeat = () => { game.left.push(game.q); return question(); };
+    if (asksWhy(t) || /^why (was|am|is) /.test(t)) { const z = quizzed; if (!z) return { say: hint }; const n = repeat(); return { say: `${z.why} ${tr('Back to the question.')} ${n.say}`, v: [z.why, 'Back to the question.', ...n.v] }; }
+    if (/\b(hint|clue|help)\b|i (don'?t|do not) know|no idea|not sure/.test(t)) return { say: hint };
+    if (/repeat|again/.test(t)) return repeat();
     let i = /^(a|ay|eh|hey|first|one|1|first one)$/.test(w) ? 0 : /^(b|be|bee|second|two|2|second one)$/.test(w) ? 1 : /^(c|see|sea|third|three|3|si|third one)$/.test(w) ? 2 : -1;
-    if (i < 0) i = opts.findIndex((o) => { const x = o.toLowerCase().replace(/^(a|an|the) /, ''); return t.includes(x) || (t.length > 3 && x.includes(t)) || near(x, t) > .75; });
+    if (i < 0) i = opts.findIndex((o) => { const x = o.toLowerCase().replace(/^(a|an|the) /, ''), g = guessOf(t); return t.includes(x) || (g.length > 3 && x.includes(g)) || near(x, g) > .75; });
     if (i < 0) return direct(t, {}, true) ? null : { say: 'Say A, B or C. Or say stop.' };
-    game.n++; const ok = i === right; if (ok) game.score++; const word = ok ? pick('ok', ['Correct.', 'Yes.', 'Right.']) : 'No. It was this one.', shown = ok ? word : `No. It was this one. ${opts[right]}.`;
-    if (game.left.length) { const n = question(); return { g: ok ? 'nod' : 'shake', say: `${shown} ${n.say}`, v: [word, ...(ok ? [] : [`${opts[right]}.`]), ...n.v] }; }
+    game.n++; const ok = i === right; quizzed = { sol: `${opts[right]}.`, why: game.q[3], ok, no: '', guess: opts[i] }; if (ok) game.score++; const word = ok ? pick('ok', ['Correct.', 'Yes.', 'Right.']) : 'No. It was this one.', shown = ok ? word : `No. It was this one. ${opts[right]}. ${game.q[3]}`, told = ok ? [word] : [word, `${opts[right]}.`, game.q[3]];
+    if (game.left.length) { const n = question(); return { g: ok ? 'nod' : 'shake', say: `${shown} ${n.say}`, v: [...told, ...n.v] }; }
     const sc = game.score, end = sc === 5 ? 'Perfect. Are you sure you are human?' : sc > 2 ? 'Not bad at all.' : 'We will not tell anyone.'; game = null;
-    return { k: 'quiz', g: 'nod', say: `${shown} You got ${sc} out of 5. ${end}`, v: [word, ...(ok ? [] : [`${opts[right]}.`]), 'You got', String(sc), 'out of 5.', end] };
+    return { k: 'quiz', g: 'nod', say: `${shown} You got ${sc} out of 5. ${end}`, v: [...told, 'You got', String(sc), 'out of 5.', end] };
   }
   const you = /rock|stone|\brok\b/.test(t) ? 'rock' : /paper|pepper/.test(t) ? 'paper' : /sci|seizer|scissor|caesar/.test(t) ? 'scissors' : ''; if (!you) return direct(t, {}, true) ? null : { say: 'Say rock, paper or scissors. Or say stop.' };
   const me = ['rock', 'paper', 'scissors'][Math.floor(Math.random() * 3)]; if (RPS[me] === you) { game.me++; return { g: 'nod', say: { rock: 'Rock. My point. Again.', paper: 'Paper. My point. Again.', scissors: 'Scissors. My point. Again.' }[me] }; }
@@ -197,8 +242,11 @@ const RULES = [
   [/look.*up/, () => ({ g: 'up', say: 'Your ceiling could use some work.' })], [/look.*down/, () => ({ g: 'down', say: 'Is that where the keyboard goes?' })],
   [/wink/, () => ({ g: 'wink', say: 'Our secret.' })], [/blink/, () => ({ g: 'blink', say: 'I blinked. You win.' })],
   [/\bnod\b/, () => ({ g: 'nod', say: 'Yes.' })], [/shake your head/, () => ({ g: 'shake', say: 'No.' })],
-  [/\b(red|blue|green|gold|yellow|purple|pink|white|orange)\b/, (t, m) => ({ do: 'eyes', colour: m[1], say: `${m[1][0].toUpperCase() + m[1].slice(1)}. It suits me.` })],
-  [/normal (eyes|colou?r)|reset/, () => ({ do: 'eyes', colour: '', say: 'Back to factory settings.' })],
+  [/normal (eyes|colou?r)|(eyes?|colou?rs?) (back )?(to )?normal|\breset\b|\b(usual|original|old|own) (eyes?|colou?r)/, () => ({ do: 'eyes', tints: null, say: 'Back to factory settings.' })],
+  [/^close (your|both) eyes$|^(open|shut) your eyes$/, () => ({ g: 'blink', say: 'I blinked. You win.' })],
+  [/\b(i have|i'?ve got|my eyes (are|look))\b.*/, (t) => /\beyes\b/.test(t) && colourOf(t) ? { soft: true, say: 'Nice. Mine change colour whenever you ask.' } : null],
+  [/^(why|how|are|do|did|when).*\byour eyes\b|\byour eyes\b.*\b(why)\b/, () => ({ soft: true, say: 'That is how I was drawn. Ask for any colour, and they change.' })],
+  [/^(?:please |can you |could you )*(?:make|turn|change|set) (?:your )?eyes (?:in)?(?:to )?(?!.*\b(bigger|smaller|normal|off|on|open|closed?|colou?r|size)\b)[a-z ]{3,30}$/, () => back('I do not know that colour. Tell me one that is close to it.', { slot: 'colour' })],
   [/joke|funny|make me laugh/, () => ({ k: 'joke', say: pick('j', JOKES) })],
   [/flip|coin/, () => ({ say: pick('f', ['Heads. Imaginary coin, honest result.', 'Tails. Imaginary coin, honest result.']) })],
   [/dice|roll/, () => { const n = 1 + Math.floor(Math.random() * 6); return { say: `${n}.`, v: [String(n)] }; }],
@@ -235,7 +283,7 @@ const clean = (raw) => {
 // Half an order: the question it asks back, and how the answer completes it.
 const SLOTS = {
   timer: (u) => /\d|\b(an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|sixty)\b/.test(u) ? `set a timer for ${u.replace(/^for /, '')}${/second|minute|hour/.test(u) ? '' : ' minutes'}` : null,
-  colour: (u) => /\b(red|blue|green|gold|yellow|purple|pink|white|orange)\b/.test(u) ? `make your eyes ${u}` : null,
+  colour: (u) => colourOf(u, lang) ? `make your eyes ${u}` : null,
   artist: (u) => `play ${u.replace(/^(by|something by|play) /, '')}`,
   about: (u) => `tell me about ${u.replace(/^(about|on) /, '')}`,
   country: (u) => `capital of ${u.replace(/^(of|in) /, '')}`,
@@ -277,12 +325,19 @@ function sense(t, c, dry) {
   for (const [re, f] of WISHES) if (re.test(x)) return direct(f(x), c, dry);
   return null;
 }
+// "Make your eyes teal": any colour, in any of the languages.
+function eyes(t) {
+  if (lang === 'en' && /^(?!what|which|do|does|is|are)(?=.*\b(?:random|another|any|different|new|surprise)\b).*\b(?:colou?r|eyes)\b/.test(t) && !colourOf(t)) t = pick('eyes', Object.keys(NAMED).filter((x) => !/black|grey/.test(x)));
+  const c = colourOf(t, lang); if (!c?.sure) return null; const say = `${c.word[0].toUpperCase() + c.word.slice(1)}. It suits me.`, known = lang === 'en' ? c.name && NAMED[c.name] : PACKS[lang].say[`${c.name[0]?.toUpperCase()}${c.name.slice(1)}. It suits me.`];
+  if (c.name === 'black') return { do: 'eyes', tints: c.tints, say: 'This is as dark as I can go. Eyes need a little light.' };
+  return { do: 'eyes', tints: c.tints, ...(known ? { say: lang === 'en' ? say : `${c.name[0].toUpperCase()}${c.name.slice(1)}. It suits me.` } : { say: `${c.word[0].toUpperCase() + c.word.slice(1)}${lang === 'zh' ? '色。' : '. '}${tr('Done. It suits me.')}`, v: ['Done. It suits me.'] }) };
+}
 const topicOf = (t) => subjects(t)[0];
 // The answer to its own question, joined to what was asked first.
 function settle(t, c) {
   if (pend.join) { const t2 = `${pend.join} ${t}`; pend = null; return both(t2, c) ?? route(t2, c); }
   const p = pend, cmd = PACKS[lang]?.find(t), said1 = typeof cmd === 'string' ? cmd : t; pend = null;
-  if (p.slot) { const own = PACKS[lang] && route(t, c); if (own) return own; if (/^(no|nothing|never ?mind|forget it|stop)\b/.test(said1)) return null; const o = SLOTS[p.slot](said1); return o ? direct(o, c) : null; }
+  if (p.slot) { if (p.slot === 'colour') { const c2 = colourOf(t, lang); if (c2) return eyes(`${{ en: 'eyes', fr: 'yeux', it: 'occhi', rw: 'amaso', zh: '眼睛' }[lang]} ${t}`); } const own = PACKS[lang] && route(t, c); if (own) return own; if (/^(no|nothing|never ?mind|forget it|stop)\b/.test(said1)) return null; const o = SLOTS[p.slot](said1); return o ? direct(o, c) : null; }
   if (/^(no|neither|none|nothing|never ?mind)\b/.test(said1) && !subjects(said1).length) return p.list ? back('Okay. What do you need, then?', { mean: '' }) : null;
   const all = subjects(said1);
   if (p.list) {
@@ -318,7 +373,7 @@ function direct(t, c, dry) {
 function look(t, c, dry) {
   { // A named song wins over other words in its title: "play Umbrella by Rihanna" is not about the weather.
     const m = t.match(/^(?:.*\b(?:can you|could you|want you to|please|now|just|go) )?(?:play|put on)(?: me| us)? (.+)/);
-    if (m && !/\b(something|anything|a song|songs|music) (by|from)$/.test(t) && (/youtube|spotify/.test(t) || / by ./.test(m[1]) || find(m[1].replace(/ (please|now)$/, ''))) && !/\b(games?|quiz|riddle|beat|timer)\b/.test(m[1])) return dry || solemn(music(t, m[1]), t);
+    if (m && !/\b(something|anything|a song|songs|music) (by|from)$/.test(t) && (/youtube|spotify/.test(t) || / by ./.test(m[1]) || find(m[1].replace(/ (please|now)$/, '')) || (/^(please )?play /.test(t) && !/\b(with|dead|jokes?|stor(?:y|ies)|rap for|verse|paper|another|different|other|facts?|video|again)\b/.test(t))) && !/\b(games?|quiz|riddle|beat|timer)\b/.test(m[1])) return dry || solemn(music(t, m[1]), t);
   }
   if (/youtube|spotify/.test(t)) { // "open YouTube and play ...", "search ... on Spotify"
     const m = t.match(/\b(?:youtube|spotify)\b,?(?: and| to| then)?(?: please)? (?:play|put on|search|find|look up|listen to)(?: for)? (.+)/) ?? t.match(/\b(?:search|find|look up|look for|open|listen to)(?: for)? (?!youtube|spotify)(.+?) (?:on|in|from) (?:youtube|spotify)\b/);
@@ -326,6 +381,7 @@ function look(t, c, dry) {
     if (/^(please )?(open|go to|go on|start|launch|play)( on| from)? (youtube|spotify)( music)?$/.test(t)) return dry || back('Which artist?', { slot: 'artist' });
   }
   t = t.replace(/\b(an? hour and a half)\b/, '90 minutes').replace(/\bhalf an? hour\b/, '30 minutes').replace(/\ba (couple|few) (of )?minutes\b/, '3 minutes').replace(/(timer|alarm)( for)? (\d+)$/, '$1 for $3 minutes');
+  { const r = eyes(t); if (r) return dry || r; }
   { const r = everyday(t, c, dry); if (r) return dry || solemn(r, t); }
   { const r = sense(t, c ?? {}, dry); if (r) return dry || solemn(r, t); }
   if (/\btime\b.*\b(five|ten|\d+)? ?(second|minute|hour)/.test(t)) t = t.replace(/\btime\b/, 'timer');
@@ -354,14 +410,17 @@ function solemn(r, t) {
 function route(t, c) {
   if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(t)) { language('zh'); return { do: 'lang', to: 'zh', say: PACKS.zh.hello }; }
   for (const [to, re] of SWITCH) if (to !== lang && re.test(t) && !/\b(play|music|songs?|joue|mets|metti|suona)\b/.test(t)) { language(to); { const r = to !== 'en' && both(t, c); if (r) return { ...r, lang: to }; } return { do: 'lang', to, say: PACKS[to]?.hello ?? 'English it is. I am listening.' }; }
-  if (game) { const p = PACKS[lang], g = p?.game?.(t) ?? t, f = g === t && p?.find(t); const r = f && !/^(okay|yes|no|wow|haha|another)/.test(f) ? null : play(g); if (r) return r; game = null; }
+  if (!game) { const r = explain(t); if (r) return r; }
+  if (game) { const p = PACKS[lang], g = p?.game?.(flat(t)) ?? t, f = g === flat(t) && !(game.r && fits(game.r, t)) && !asksWhy(t) && p?.find(t); const r = f && !/^(okay|yes|no|wow|haha|another)/.test(f) ? null : play(g); if (r) return r; game = null; }
   if (ask === 'name') { ask = ''; const m = t.match(/^(?:i'?m|i am|it'?s|this is|je suis|moi c'est|je m'appelle|nitwa|ndi|sono|mi chiamo|我是|我叫)?\s*([a-zà-ÿ'\u4e00-\u9fff-]{2,20})(?: [a-zà-ÿ'-]{2,20})?$/); if (m && !direct(t, c, true) && !PACKS[lang]?.find(t)) return callYou(m[1]); }
   const p = PACKS[lang]; if (!p) return direct(t, c);
+  { const r = eyes(t); if (r) return r; }
   if (fine(t)) return { soft: true, say: OPEN.same[0] };
   if (ask === 'mood' && /^(ca va( bien)?|tutto bene|ni amahoro)$/.test(flat(t))) return direct('i feel good', c);
   const f = p.find(t); return f ? typeof f === 'string' ? direct(f, c) : f : null;
 }
 function finish(r, t, c) {
+  if (!r.soft && !/^(riddle|quiz|lesson)$/.test(r.k ?? '') && !game) quizzed = null;
   bored = 0; ask = r.mood ? 'mood' : ask === 'mood' ? '' : ask; after = /[?？]$/.test(r.say ?? '') ? r.then ?? '' : '';
   if (r.do === 'go') { const o = offer; offer = null; return finish(direct(o, c) ?? { soft: true, say: 'I am here.' }, o, c); }
   if (r.do === 'redo') return finish(direct(again, c) ?? { soft: true, say: T.AGAIN }, again, c);
@@ -384,7 +443,8 @@ const unfinished = (t) => {
 export function ready(raw) {
   const [t] = clean(raw);
   if (!t) return 'name';
-  if (game) return 'short';
+  if (game && /^(but |and )?why( was| is| am| not)?$/.test(t)) return 'more';
+  if (game) return game.type === 'riddle' && /^(?:(?:um+|uh+|hmm+|maybe|is it|is that|it is|it'?s|that'?s|i think|i guess|i said|the answer is|c est|je pense que|a|an|the|un|une|le|la|like|but|because)(?: |$))+$/.test(lang === 'en' ? t : flat(t)) ? 'open' : 'short';
   const o = opener(t); if (o) { const k = unfinished(o[1]) ? 'open' : lang === 'en' && !direct(o[1], {}, true) ? 'none' : 'more'; return k; }
   if (lang === 'en' && QUICK.test(t)) return 'quick';
   if (fine(t)) return 'sure';
@@ -395,6 +455,7 @@ export function ready(raw) {
   if (/^(hi|hello|hey|yo|good (morning|afternoon|evening|day))( there)?$/.test(t)) return 'more';
   for (const [, re] of SWITCH) if (re.test(t)) return /french|fran|kinya|ital|chin|mandar|engl|angl|ingl|文|语/i.test(t) ? 'sure' : 'more';
   const p = PACKS[lang];
+  if (p && colourOf(t, lang)?.sure) return 'sure';
   if (p) { const f = p.find(t); if (!f) return 'none'; if (typeof f !== 'string') return 'sure'; if (QUICK.test(f) && p.whole(t)) return 'quick'; return /^(play|timer|weather|hello)|^set a timer/.test(f) || EVERYDAY.some((e) => e.mood && e.cmd === f) ? 'more' : 'sure'; }
   if (!direct(t, {}, true)) return 'none';
   return EVERYDAY.some((e) => e.mood && e.en.test(t)) || /^(play|time|look|good|one|no|yes|i'?m|i am|i feel|my)\b|\d|\b(play|put on|listen|name is|call me|say|repeat|timer|weather)\b|\b(is|on|in|by)$/.test(t) ? 'more' : 'sure';
@@ -406,6 +467,7 @@ export function answer(raw, c, others = []) {
   const [t, called] = clean(raw);
   if (!t) return called ? { called: true, ...pick('y', [named('Yes', '?'), { say: 'I am here.' }, { say: 'Go ahead.' }, { say: 'Listening.' }]) } : null;
   const guesses = [t, ...others.map((o) => clean(o)[0]).filter((o) => o && o !== t)];
+  if (game?.type === 'riddle') { const g = guesses.find((x) => fits(game.r, x) === 'yes'); if (g && !fits(game.r, t)) guesses.unshift(g); } // "a tower" may have been a towel
   const second = !!pend?.again; if (pend && !game) for (const g of guesses) { const p = pend, r = settle(g, c); if (r) return finish(r, g, c); pend = p; }
   pend = null;
   if (after && !game) { const l = after; after = ''; if (t.split(' ').length < 6 && t.length < 40 && !unfinished(t) && !opener(t) && !(PACKS[lang] ? PACKS[lang].find(t) : direct(t, {}, true))) return finish({ soft: true, say: l }, t, c); }

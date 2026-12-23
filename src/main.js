@@ -143,7 +143,7 @@ async function start() {
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); goTo(+b.dataset.go, 2); }));
   addEventListener('keydown', (e) => { if ((e.key === 'f' || e.key === 'F') && !e.target.closest?.('input') && !e.metaKey && !e.ctrlKey) document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.(); });
   // what the voice can make it do
-  const R = { open: false, speaking: false, listening: false, tint: null, flood: false, seen: null, auto: false, act: null, pop: 0,
+  const R = { open: false, speaking: false, listening: false, tint: null, tints: null, flood: false, seen: null, auto: false, act: null, pop: 0,
     gesture(k) { this.act = { k, at: now }; }, isOut: () => out, flash() { this.pop = 1; },
     knock() { this.gesture('bump'); }, perk() { perk = 1; blink = now + 2; },
     escape() { goTo(3, 1.4); setTimeout(() => { this.auto = true; }, calm ? 100 : 1500); }, lock() { goTo(0, 2); },
@@ -236,6 +236,7 @@ async function start() {
     const tone = Math.max(ss(.8, 1.6, u), ss(0, .55, charge) + 1 * (charge > 0 ? 1 : 0) * ss(0, .1, charge)), tt = clamp(tone + 0, 0, 2);
     L.uBack.value.setRGB(...blend(BACK, tt)); L.uKey.value.setRGB(...blend(KEY, tt));
     const e = clamp(charge * 1.6); L.uEye.value.setRGB(mix(.62, 1.05, e), mix(.86, .66, e), mix(1.1, .2, e));
+    if (R.tints?.length > 1) { const k = L.uTime.value * (R.tints.length > 3 ? 1.1 : .55), i = Math.floor(k), f = k - i, a = R.tints[i % R.tints.length], b = R.tints[(i + 1) % R.tints.length]; R.tint = a.map((x, j) => mix(x, b[j], f * f * (3 - 2 * f))); } // several colours take turns
     tintIn += ((R.tint ? 1 : 0) - tintIn) * Math.min(1, dt * 5); if (R.tint) for (let i = 0; i < 3; i++) tintC[i] += (R.tint[i] - tintC[i]) * Math.min(1, dt * 6);
     { const c = L.uEye.value; c.setRGB(mix(c.r, tintC[0], tintIn), mix(c.g, tintC[1], tintIn), mix(c.b, tintC[2], tintIn)); }
     flood += ((R.flood ? 1 : 0) - flood) * Math.min(1, dt * 5); R.pop *= Math.exp(-dt * 7);

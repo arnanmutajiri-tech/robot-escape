@@ -33,7 +33,8 @@ A "Mic on" sign shows whenever it can hear, with a button to turn it off.
 | anything half said or unclear | it asks back ("For how long?", "Do you mean the music, or the light?") and uses the answer to finish the first request |
 | "bet", "no cap", "that's fire", "I'm cooked" | it understands slang and answers in kind |
 | "a Bible verse for today" | one verse a day, word for word from a published translation; "another one" turns to the next |
-| "riddle", "quiz", "rock paper scissors" | games (English; riddles also in French) |
+| "riddle", "quiz", "rock paper scissors" | games (English; riddles also in French). "Why was I wrong?", "give me a hint", "what was the answer" and "that's what I said" work during and after them |
+| "make your eyes teal", "light blue eyes", "rainbow eyes", "eyes #ff00aa" | any colour, in all five languages; two colours take turns |
 | "open" | it breaks the glass (and "go back inside" to undo it) |
 | "flashlight on / off", "take a photo with me" | the phone's lamp, or its own eyes; the front camera |
 | "play some rap / afrobeats / amapiano / gospel / Rwandan music / ..." | a random pick, then "next" and "stop" |
@@ -81,7 +82,9 @@ Built with Three.js and Lenis. No trackers, no cookies, strict security headers 
 | `src/shaders.js` | the light, eyes, cables and shards |
 | `src/name.js` | the name you call it by |
 | `src/mind.js` | what it understands and what it says |
-| `src/talkdata.js`, `src/rwanda.js` | small talk, riddles, quiz; Rwanda facts and Arnan's sites |
+| `src/talkdata.js`, `src/rwanda.js` | small talk; Rwanda facts and Arnan's sites |
+| `src/riddles.js` | riddles and quiz: accepted answers, the reason, a hint, and why common wrong guesses do not fit |
+| `src/colours.js` | colour names in five languages |
 | `src/sense.js`, `src/slang.js` | what "it" can be, asking back, wishes; casual talk |
 | `src/verses.js` | Bible verses: World English Bible Updated, Louis Segond 1910, Riveduta 1927, Chinese Union Version (all public domain, from eBible.org); Kinyarwanda gets the English text because no free translation was found |
 | `src/lang.js`, `src/lang/` | sound-alike matching and the other four languages |

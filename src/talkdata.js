@@ -66,37 +66,4 @@ export const GENERAL = [
   [/money|rich|bitcoin|invest/, ['Spend less than you get, and never lend money to a printer.']],
 ];
 
-export const RIDDLES = [
-  ['I have cities, but no houses. I have rivers, but no water. What am I?', /\bmaps?\b|\bcarte|\bplan\b/, 'A map.'],
-  ['The more you take, the more you leave behind. What are they?', /steps?|foot ?(steps?|prints?)|\bpas\b/, 'Footsteps.'],
-  ['What has keys, but cannot open a single door?', /piano|keyboard|clavier/, 'A piano. Or a keyboard.'],
-  ['What gets wetter the more it dries?', /towels?|serviette/, 'A towel.'],
-  ['I speak without a mouth and I hear without ears. What am I?', /echo|écho/, 'An echo.'],
-  ['What has one eye, but cannot see?', /needle|aiguille/, 'A needle.'],
-  ['What goes up, but never comes down?', /\bage\b|âge|years? old/, 'Your age.'],
-  ['What can you break without touching it?', /promise|silence|promesse|word|heart/, 'A promise.'],
-  ['What has hands, but cannot clap?', /clock|watch|horloge|montre/, 'A clock.'],
-  ['What is full of holes, but still holds water?', /sponge|éponge/, 'A sponge.'],
-  ['What belongs to you, but other people use it more than you do?', /name|nom|prénom/, 'Your name.'],
-  ['What can travel around the world and stay in its corner?', /stamp|timbre/, 'A stamp.'],
-];
-export const RIGHT = ['Correct. You are quicker than my processor.', 'Correct. I will need harder ones.', 'Yes. Exactly that.'];
-export const WRONG = ['Not quite. Try again, or say give up.', 'Close to something, but not that. Again?', 'No. One more try, or say give up.'];
-
-// Quiz: question, the three choices, and which one is right. Checked 23 Dec 2026, sources in rwanda.js and mind.js.
-export const QUIZ = [
-  ['What is the highest point in Rwanda?', ['Bisoke', 'Karisimbi', 'Muhabura'], 1],
-  ['Rwanda became independent in which year?', ['1954', '1962', '1994'], 1],
-  ['Which animal came back to Akagera in 2015?', ['Lions', 'Giraffes', 'Penguins'], 0],
-  ['What do people call Rwanda?', ['The land of a thousand hills', 'The land of ten lakes', 'The land of the sun'], 0],
-  ['How long is the canopy walkway in Nyungwe?', ['60 metres', '160 metres', '600 metres'], 1],
-  ['What is Umuganda?', ['A dance', 'A monthly community work day', 'A kind of tea'], 1],
-  ['What does Éveil mean?', ['Awakening', 'Escape', 'Glass'], 0],
-  ['How many hearts does an octopus have?', ['One', 'Two', 'Three'], 2],
-  ['The word robot comes from which language?', ['Czech', 'Latin', 'Japanese'], 0],
-  ['The first computer bug was a real animal. Which one?', ['A spider', 'A moth', 'An ant'], 1],
-  ['How long did the Mars rover Opportunity work?', ['90 days', 'Almost 5 years', 'Almost 15 years'], 2],
-  ['What did the first national drone delivery service carry in Rwanda?', ['Pizza', 'Blood', 'Letters'], 1],
-];
-
 export const CAPITALS = { rwanda: 'Kigali', kenya: 'Nairobi', uganda: 'Kampala', tanzania: 'Dodoma', burundi: 'Gitega', congo: 'Kinshasa', nigeria: 'Abuja', ghana: 'Accra', ethiopia: 'Addis Ababa', egypt: 'Cairo', morocco: 'Rabat', senegal: 'Dakar', 'south africa': 'Pretoria', cameroon: 'Yaounde', france: 'Paris', italy: 'Rome', china: 'Beijing', japan: 'Tokyo', india: 'New Delhi', germany: 'Berlin', spain: 'Madrid', portugal: 'Lisbon', belgium: 'Brussels', england: 'London', 'united kingdom': 'London', uk: 'London', netherlands: 'Amsterdam', switzerland: 'Bern', sweden: 'Stockholm', norway: 'Oslo', russia: 'Moscow', turkey: 'Ankara', canada: 'Ottawa', 'united states': 'Washington', usa: 'Washington', america: 'Washington', brazil: 'Brasilia', argentina: 'Buenos Aires', mexico: 'Mexico City', australia: 'Canberra' };
