@@ -3,7 +3,7 @@ POST {"t": words, "l": language, "r": how fast the page will play it} gives one 
 The page asks for one sentence at a time and gives the sound its last touch (see src/voice.js).
 Cost: the Vercel Hobby plan includes 4 hours of computing a month for all of Arnan's sites and stops them when it is used up. So this
 stops itself at MONTH and DAY seconds, counted in the private Blob store; the page then uses the visitor's own device voice."""
-import hashlib, json, os, pathlib, re, sys, threading, time, urllib.error, urllib.request
+import hashlib, json, os, pathlib, re, signal, sys, threading, time, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse
@@ -12,7 +12,8 @@ here = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(here))
 from _spoken import spoken, VOICE
 
 MONTH, DAY = 9000, 1200   # seconds of computing
-STEP = 40                 # write the count down after this many seconds, to save on Blob writes
+STEP = 15                 # write the count down after this many seconds: at most 600 Blob writes a month
+WAKING = 3                # what starting up costs, roughly
 LONGEST = 320             # characters in one piece
 lock, visitors, recent = threading.Lock(), {}, {}
 max_ = lexicon = None
@@ -20,7 +21,7 @@ max_ = lexicon = None
 # ---------- the count ----------
 token = os.environ.get('BLOB_READ_WRITE_TOKEN', '')
 NAME = ('' if os.environ.get('VERCEL_ENV') == 'production' else 'test/') + 'voice.json'
-used, mine, checked = None, 0.0, 0.0
+used, mine, checked = None, float(WAKING), 0.0
 def dates(): now = datetime.now(timezone.utc) + timedelta(hours=2); return now.strftime('%Y-%m'), now.strftime('%Y-%m-%d')
 def fetch(url, data=None, **head):
     with urllib.request.urlopen(urllib.request.Request(url, data, {'authorization': f'Bearer {token}', **head}, method='PUT' if data else 'GET'), timeout=4) as r: return r.read()
@@ -37,15 +38,22 @@ def allowed():
     if not token: return False
     if used is None or time.time() - checked > 600: used, checked = today(stored()), time.time()
     used = today(used); return used['m'] + mine < MONTH and used['d'] + mine < DAY
-def count(seconds):
+def count(seconds, now=False):
     global used, mine, checked
     mine += seconds
-    if mine < STEP: return
+    if mine < STEP and not now: return
     try:
         c = today(stored()); c['m'] = round(c['m'] + mine, 1); c['d'] = round(c['d'] + mine, 1)
         fetch(f'https://vercel.com/api/blob/?pathname={NAME}', json.dumps(c).encode(), **{'x-api-version': '13', 'x-vercel-blob-access': 'private', 'x-allow-overwrite': '1', 'x-add-random-suffix': '0', 'x-content-type': 'application/json', 'x-cache-control-max-age': '60'})
         used, mine, checked = c, 0.0, time.time()
     except Exception as e: print('count', type(e).__name__, getattr(e, 'code', ''))
+
+# Vercel says goodbye before it puts this server to sleep: write down what is not counted yet.
+def goodbye(*_):
+    if mine > WAKING: count(0, True)
+    sys.exit(0)
+try: signal.signal(signal.SIGTERM, goodbye)
+except ValueError: pass
 
 # ---------- the voice ----------
 def load():
