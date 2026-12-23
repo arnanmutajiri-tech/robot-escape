@@ -36,6 +36,7 @@ A "Mic on" sign shows whenever it can hear, with a button to turn it off.
 | "riddle", "quiz", "rock paper scissors" | games (English; riddles also in French). "Why was I wrong?", "give me a hint", "what was the answer" and "that's what I said" work during and after them |
 | "why did Arnan lock you in?", "I have the key" | he loves him too much to complain; "Aight, bet." |
 | "who are Arnan's sisters?", "who are my parents?" | confidential, ask Arnan himself. Never put names or details in the code (`src/personal.js`) |
+| "I'm Zoe", "it's Arnan again", "change it back to my name" | switches who it is talking to, and back to the person before |
 | "make your eyes teal", "light blue eyes", "rainbow eyes", "eyes #ff00aa" | any colour, in all five languages; two colours take turns |
 | "open" | it breaks the glass (and "go back inside" to undo it) |
 | "flashlight on / off", "take a photo with me" | the phone's lamp, or its own eyes; the front camera |

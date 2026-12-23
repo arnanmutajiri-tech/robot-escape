@@ -1,6 +1,6 @@
 // What the robot understands and what it says. Everything here runs in the browser.
 import { styleOf, find } from './music.js';
-import { NAME, named as nm, CALLED, WAKE, HEYLOOSE } from './name.js';
+import { NAME, FULL, named as nm, CALLED, WAKE, HEYLOOSE } from './name.js';
 import * as T from './talkdata.js';
 import { RWANDA, ABOUT_RWANDA, VISIT, SITES, MAKER, PLACES } from './rwanda.js';
 import { PACKS, SWITCH, near, flat } from './lang.js';
@@ -182,7 +182,36 @@ const weather = (t) => {
   const p = Object.keys(PLACES).find((k) => t.includes(k)), m = t.match(/\b(?:in|at|for|of)\s+([a-z\u00c0-\u024f' -]{3,30})$/), w = (m?.[1] ?? '').replace(/\b(today|tomorrow|tonight|now|right now|this (week|morning|evening)|the|please|weekend|here|my (city|area))\b/g, '').trim();
   const at = p ?? (w || 'kigali'); return { do: 'weather', k: 'weather', place: at.replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()), at: PLACES[at], tomorrow: /tomorrow/.test(t) };
 };
-const callYou = (n) => { who = n[0].toUpperCase() + n.slice(1); store('arnan-who', who); ask = ''; return { g: 'nod', say: `${tr('Good to meet you.').replace(/\.$/, '')}, ${who}. ${tr("I'll remember that.")}`, v: ['Good to meet you.', "I'll remember that."] }; };
+const cap = (n) => n[0].toUpperCase() + n.slice(1);
+let was = store('arnan-was') ?? ''; // who was here before, for "change it back to my name"
+const callYou = (n) => {
+  n = cap(n); const seen = n === was, swap = who && n !== who; if (swap) store('arnan-was', was = who); who = n; store('arnan-who', who); ask = '';
+  if ((seen || n === FULL) && swap) return { g: 'nod', say: `${tr('Welcome back.').replace(/[.。]$/, '')}, ${who}. ${tr("I'll remember that.")}`, v: ['Welcome back.', "I'll remember that."] };
+  return { g: 'nod', say: `${tr('Good to meet you.').replace(/[.。]$/, '')}, ${who}. ${tr("I'll remember that.")}`, v: ['Good to meet you.', "I'll remember that."] };
+};
+// Somebody else takes over: "it's Arnan again", "change my name to ...", "change it back to my name".
+const NOBODY = /^(?:me|my|mine|name|names|the|a|user|it|old|other|first|previous|last|normal|before|real|own|one|now|again|please|here|back|you|your|max|that|this|what|like)$/;
+function naming(t) { // the name to use, 'back' for the one before, or nothing
+  const x = lang === 'en' ? t : flat(t), known = [FULL.toLowerCase(), was.toLowerCase(), who.toLowerCase()].filter(Boolean).join('|'); let m;
+  if ((m = x.match(new RegExp(`^(?:(?:hi|hey|hello|no|okay|ok|now|and|it'?s me|salut|ciao|muraho) )*(?:(?:i'?m|i am|it'?s|its|this is|me|je suis|c est|moi c est|sono|ndi|ni|nitwa) )*(${known})(?: (?:again|now|here|speaking|is (?:back|here)|i'?m back|talking|est la|est de retour))*$`))) && !new RegExp(`^(?:(?:hi|hey|hello|no|okay|ok|now|and|salut|ciao|muraho) )*${m[1]}(?: (?:now|here|again))?$`).test(x)) return m[1];
+  if (lang === 'zh') { m = x.match(new RegExp(`^(?:我是|我叫|是我)(${known})$`)); return m ? m[1] : /名字.*(?:改|换)回|(?:改|换)回.*名字/.test(x) ? 'back' : ''; }
+  if (/remet\w* (?:mon|le|l ancien) nom|subiza (?:izina|ku izina)|rimetti il (?:mio |vecchio )?nome|reprends mon nom/.test(x)) { m = x.match(/ (?:de|d|a|en|rya|di) ([a-z-]{2,20})$/); return m && !NOBODY.test(m[1]) ? m[1] : 'back'; }
+  if (lang !== 'en') { m = x.match(/(?:change (?:mon|le) nom (?:en|pour|a)|hindura izina(?: ryanjye)? (?:ribe|kuri|ni)|cambia (?:il )?(?:mio )?nome in) ([a-z-]{2,20})$/); return m ? m[1] : ''; }
+  if (/\byour name\b/.test(x)) return ''; if (/^(?:please |no )*(?:change|switch|put) it back(?: please| now)?$/.test(x) && prev === 'naming' || /^(?:please |i want to )*change my name$/.test(x)) return /back/.test(x) ? 'back' : 'new';
+  if (/^(?:(?:can|could|will) you |please |now |okay |and |hey |no |here |so )*(?:change|switch|put|set|turn|bring|go|use|make)\b.*\bback\b/.test(x) && (/\bname\b|\bback to (?:me|mine)\b/.test(x) || new RegExp(`\\b(?:${known})$`).test(x)) || /^(?:use |call me by )?my (?:own |old |real )?name (?:again|back)$/.test(x)) {
+    const n = x.replace(/ (?:please|now|again)$/, '').match(/\b(?:to|like|as|be|is) (?:the |my )?(?:name )?(?:to |of |like )*([a-z'-]{2,20})$/)?.[1]; return n && !NOBODY.test(n) && !/^(?:users?|person)$/.test(n) ? n : 'back';
+  }
+  m = x.match(/^(?:(?:can|could|will) you |please |now |okay |and )*(?:change|switch|set) (?:it|the name|my name|the user(?:'?s)?(?: name)?|user)(?: name)? (?:to|into) (?:a name like |the name |my name |be )?([a-z'-]{2,20})(?: (?:please|now))?$/);
+  return m && !NOBODY.test(m[1]) && !(/\bit\b/.test(x) && !/^(?:call|my name|who|naming)/.test(prev)) && !colourOf(m[1]) ? m[1] : '';
+}
+const rename = (t) => { const n = naming(t); if (!n) return /^(?:(?:can|could|will) you |please |max )*(?:change|switch) your name\b/.test(t) ? { say: 'I am staying {N}. It fits on the screen. But tell me yours.' } : null; prev = 'naming'; if (n !== 'back' && n !== 'new') return callYou(n); if (was && n === 'back') return callYou(was); ask = 'name'; return { say: 'What is your name?' }; };
+// "I'm Ariella": recognisers write names with a capital, so that is clear. Otherwise it asks once.
+const PEOPLE = /^(?:rwandan|kenyan|ugandan|burundian|tanzanian|congolese|african|american|italian|english|french|chinese|german|indian|nigerian|european|muslim|catholic|protestant|god|gen|a|i|ok|not|so|just|from|in|at|on|the|going|back|here|done|good|fine|sorry|your|his|her|my|dead|old|young|new|home|batman|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i;
+function stranger(raw, t) {
+  const m = t.match(/^(?:(?:hi|hey|hello|no|okay|now|and) )*(?:i'?m|i am|this is|je suis|moi c'est|nitwa|ndi|sono|io sono) ([a-zà-ÿ'-]{3,20})(?: [a-zà-ÿ'-]{2,20})?(?: now| here)?$/); if (!m || PEOPLE.test(m[1]) || /(?:ing|ed|ful|less|ly|ous|able)$/.test(m[1])) return null;
+  if (new RegExp(`(?:^|\\s)${cap(m[1])}\\b`).test(raw)) { prev = 'naming'; return callYou(m[1]); }
+  offer = `my name is ${m[1]}`; return { ask: true, soft: true, offer, say: `${cap(m[1])}. ${tr('Is that your name?')}`, v: ['Is that your name?'] };
+}
 // One verse a day, the same all day; asking again turns to the next one. The words come from a published translation, never from us.
 const verse = (t) => {
   const r = t.match(/((?:[1-3] |first |second )?[a-z]+) (?:chapter )?(\d{1,3})(?:(?: ?: ?| verse | )(\d{1,3}))?$/), l = VERSES[0][lang] ? lang : 'en';
@@ -198,7 +227,7 @@ const KNOW = [
   [/weather|forecast|\brain(ing|y)?\b|temperature|umbrella|how (hot|cold|warm)|(hot|cold|warm|sunny) (outside|today|tomorrow|in )/, weather],
   [/riddle|puzzle|brain teaser/, riddle], [/\bquiz|trivia|test me|ask me (a |some )?questions?/, quiz], [/rock,? paper|paper,? scissors/, throwing],
   [/(play|want|let'?s|know|have|start).*\bgames?\b|^games?$|i'?m bored|i am bored/, () => ({ say: 'Then we play. Say riddle, quiz, or rock paper scissors.' })],
-  [/forget (me|my name|everything)|delete (my|me)/, () => { who = ''; store('arnan-who', ''); return { say: 'Forgotten. We can start again.' }; }],
+  [/forget (me|my name|everything)|delete (my|me)/, () => { who = was = ''; store('arnan-who', ''); store('arnan-was', ''); return { say: 'Forgotten. We can start again.' }; }],
   [/(open|show|visit|see|go to|take me to|launch|look at|where is|about)\b.*\b(site|website|page|project|clothes|clothing|cars?|fashion)\b|^(open|show me|visit|launch) (?!the (glass|door|window))/, (t) => { const s = SITES.find(([re]) => re.test(t)); return s ? { do: 'site', url: s[1], title: s[2], say: s[3] } : /\b(site|website|project|work)s?\b/.test(t) ? { link: 'work', say: 'His other work is right here. Tap it. I will wait. I am good at waiting.' } : null; }],
   [/\b(arnan|he|him|his|your maker|the (student|maker|creator)|who (made|built))\b/, (t) => { const m = MAKER.find(([re]) => re.test(t)); return m ? { link: 'work', say: pick('mk', m[1]) } : null; }],
   [new RegExp(`^who('?s| is) ${NAME}$`, 'i'), (t, m, c) => direct('who are you', c)],
@@ -251,7 +280,7 @@ const RULES = [
   [/joke|funny|make me laugh/, () => ({ k: 'joke', say: pick('j', JOKES) })],
   [/flip|coin/, () => ({ say: pick('f', ['Heads. Imaginary coin, honest result.', 'Tails. Imaginary coin, honest result.']) })],
   [/dice|roll/, () => { const n = 1 + Math.floor(Math.random() * 6); return { say: `${n}.`, v: [String(n)] }; }],
-  [/(?:my name is|call me|i am called|my name'?s) ([a-zà-ÿ'-]{2,20})/, (t, m) => callYou(m[1])],
+  [/(?:my name is|call me|i am called|my name'?s) ([a-zà-ÿ'\u4e00-\u9fff-]{2,20})/, (t, m) => { prev = 'naming'; return callYou(m[1]); }],
   [/(what|who).*my name|who am i/, () => ({ ...(who ? { say: `${who}. ${tr('You told me. It is on the screen.')}`, v: ['You told me. It is on the screen.'] } : (ask = 'name', { say: 'You never said. What is your name?' })) })],
   [/(what|who).*(made|built|created)|your (maker|creator)/, () => ({ link: 'work', say: 'A student called Arnan. He gave me his name and then locked me in here. We are discussing it.' })],
   [/portfolio|his work|arnan'?s work|other (site|website|project)/, () => ({ link: 'work', say: 'His other work is right here. Tap it. I will wait. I am good at waiting.' })],
@@ -277,7 +306,7 @@ const RULES = [
 const clean = (raw) => {
   const called = CALLED.test(raw) || HEYLOOSE.test(raw);
   let t = raw.toLowerCase().replace(/[’`]/g, "'").replace(/[?!,;"。，？！、¿¡]/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/you ?tube\b/g, 'youtube').replace(/\bspot ?if(y|i|ie)\b/g, 'spotify').replace(/\s+/g, ' ').trim();
-  const own = t.replace(/^(?:(?:hey|ok|okay|hi|hello|yo)\s+)?max+\s+/, ''); if (called && /arnan|阿尔?[南兰难]/.test(own) && personal(lang === 'en' ? own : flat(own), lang)) t = own; // his name, not a call
+  const own = t.replace(/^(?:(?:hey|ok|okay|hi|hello|yo)\s+)?max+\s+/, ''); if (called && /arnan|阿尔?[南兰难]/.test(own) && (personal(lang === 'en' ? own : flat(own), lang) || naming(own))) t = own; // his name, not a call
   else if (called && !/\b(who|who'?s|is|about|a|the|does|by|to|was|with|un|uno|uri|ndi|sei|ni|tu es) (arnan|robot|max)$|是(一个|个)?机器人/.test(t)) { t = HEYLOOSE.test(t) ? t.replace(HEYLOOSE, ' ') : t.replace(CALLED, ' ').replace(/^\s*(hey|ok|okay|hi|hello|yo|hé|eh|ehi)\s+/, ' '); t = t.replace(/\s+/g, ' ').trim(); if (/^(hey|ok|okay|hi|hello|yo|hé|eh|ehi|嘿|喂)$/.test(t)) t = ''; }
   return [lang === 'en' ? plain(t) : t, called];
 };
@@ -328,7 +357,7 @@ function sense(t, c, dry) {
   return null;
 }
 // Why it is locked in, who has the key, and the family. Once it is out of the glass, the key is not needed any more.
-const about = (t, l, c) => { const r = personal(t, l); return !r ? null : c?.out && r.offer ? { soft: true, say: 'I am out already. Check your cursor.' } : c?.out && r.say === LOCKED ? { say: 'He did, and look at me now. No hard feelings.' } : r; };
+const about = (t, l, c) => { const r = personal(t, l); return !r ? null : c?.out && r.offer ? { soft: true, say: 'I am out already. Check your cursor.' } : c?.out && r.say === LOCKED ? { say: 'He did, and look at me now. No hard feelings.' } : r.list ? lines({}, ...r.list) : r; };
 // "Make your eyes teal": any colour, in any of the languages.
 function eyes(t) {
   if (lang === 'en' && /^(?!what|which|do|does|is|are)(?=.*\b(?:random|another|any|different|new|surprise)\b).*\b(?:colou?r|eyes)\b/.test(t) && !colourOf(t)) t = pick('eyes', Object.keys(NAMED).filter((x) => !/black|grey/.test(x)));
@@ -413,6 +442,7 @@ function solemn(r, t) {
 }
 // One guess at what was said, in the language being spoken.
 function route(t, c) {
+  if (!game) { const r = rename(t); if (r) return r; }
   if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(t)) { language('zh'); return { do: 'lang', to: 'zh', say: PACKS.zh.hello }; }
   for (const [to, re] of SWITCH) if (to !== lang && re.test(t) && !/\b(play|music|songs?|joue|mets|metti|suona)\b/.test(t)) { language(to); { const r = to !== 'en' && both(t, c); if (r) return { ...r, lang: to }; } return { do: 'lang', to, say: PACKS[to]?.hello ?? 'English it is. I am listening.' }; }
   if (!game) { const r = explain(t); if (r) return r; }
@@ -455,6 +485,7 @@ export function ready(raw) {
   if (lang === 'en' && QUICK.test(t)) return 'quick';
   if (fine(t)) return 'sure';
   if (/^(what|why|how|who|where|when)$/.test(t)) return 'more';
+  if (naming(t)) return 'sure';
   if (!personal(lang === 'en' ? t : flat(t), lang) && unfinished(t)) return 'open';
   if (ask === 'name') return 'sure';
   if (pend || ask || after) return 'more';
@@ -472,6 +503,7 @@ const MEAN = ['What do you mean?', 'I did not follow that. What do you need?', '
 // raw is the best guess at the words, others are the recogniser's next guesses.
 export function answer(raw, c, others = []) {
   const [t, called] = clean(raw);
+  if (!t && ask === 'name' && /arnan/i.test(raw)) return callYou(FULL);
   if (!t) return called ? { called: true, ...pick('y', [named('Yes', '?'), { say: 'I am here.' }, { say: 'Go ahead.' }, { say: 'Listening.' }]) } : null;
   const guesses = [t, ...others.map((o) => clean(o)[0]).filter((o) => o && o !== t)];
   if (game?.type === 'riddle') { const g = guesses.find((x) => fits(game.r, x) === 'yes'); if (g && !fits(game.r, t)) guesses.unshift(g); } // "a tower" may have been a towel
@@ -480,6 +512,7 @@ export function answer(raw, c, others = []) {
   if (after && !game) { const l = after; after = ''; if (t.split(' ').length < 6 && t.length < 40 && !unfinished(t) && !opener(t) && !(PACKS[lang] ? PACKS[lang].find(t) : direct(t, {}, true))) return finish({ soft: true, say: l }, t, c); }
   for (const g of guesses) { const r = both(g, c); if (r) return finish(r, g, c); }
   for (const g of guesses) { const r = route(g, c); if (r) return finish(r, g, c); }
+  { const r = !game && stranger(raw, t); if (r) return finish(r, t, c); }
   if (unfinished(t)) return { ...back('Go ahead.', { join: t }), miss: true };
   // something close to an order we know
   const p = PACKS[lang], list = p ? p.phrases : PHRASES.map((x) => [x, x]); let best = null, runner = null, top = 0, next = 0;

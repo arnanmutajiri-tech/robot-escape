@@ -9,6 +9,8 @@ const FAMILY = {
 };
 const NEAR = Object.fromEntries(Object.entries(FAMILY).map(([l, f]) => [l, new RegExp(l === 'zh' ? f : `(?:^|[^a-z])${f}(?![a-z])`)])); // together with his name
 const F = FAMILY, r = (s) => new RegExp(s);
+// The joke fits parents, brothers and sisters. A girlfriend, an age or an address gets the plain answer.
+const FOLK = { en: /\b(?:sisters?|brothers?|siblings?|parents?|mothers?|fathers?|mum|mom\w*|mummy|dad|daddy|family)\b/, fr: /soeur|frere|parent|\bmere\b|\bpere\b|maman|papa|famille/, it: /sorell|frat|genitori|madre|padre|mamma|papa|famiglia/, rw: /bashiki|mushiki|vandimwe|byeyi|\bmama\b|\bpapa\b|nyina|\bse\b|umuryango|murumuna|mukuru/, zh: /妹|姐|弟|哥|父|母|爸|妈|家/ };
 const RULES = {
   en: {
     key: r("^(?:hey |yes |but |well |look |max )*(?:i|we)(?:'ve| have|'ve got| have got| got| found| hold| brought| am holding|'m holding)(?: (?:got|found|brought))? (?:the|a|your|you the|you a) keys?\\b(?!board)|^(?:here is|here'?s|here are|this is) (?:the|your) keys?$|\\bkeys? (?:is|are) (?:here|with me|in my (?:hand|pocket))"),
@@ -23,7 +25,8 @@ const RULES = {
 };
 export const LOCKED = 'Arnan locked me in here, and I love him too much to complain. But if you find the key, call me.', KEY = 'Aight, bet.';
 const KIN = 'Family gets the best seat. Ask me anything, except family secrets.', PRIVATE = 'That information is confidential. You will have to ask Arnan himself.';
+const JOKE = ['That information is confidential.', 'But since you asked.', 'They are the only people who can boss Arnan around. The names, he has to tell you himself.'];
 export function personal(t, l) {
   const R = RULES[l]; if (R.key.test(t)) return { offer: 'open', soft: true, say: KEY };
-  if (R.kin.test(t)) return { g: 'nod', say: KIN }; if (R.ask.test(t) || (/arnan|阿尔?[南兰难]/.test(t) && NEAR[l].test(t))) return { say: PRIVATE }; return R.why.test(t) ? { say: LOCKED } : null;
+  if (R.kin.test(t)) return { g: 'nod', say: KIN }; if (R.ask.test(t) || (/arnan|阿尔?[南兰难]/.test(t) && NEAR[l].test(t))) return FOLK[l].test(t) ? { list: JOKE } : { say: PRIVATE }; return R.why.test(t) ? { say: LOCKED } : null;
 }
