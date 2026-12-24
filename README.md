@@ -104,10 +104,6 @@ a small Vercel function that asks an open language model (Gemma 4) on Cloudflare
 - **Trying it by hand:** on a preview deployment, open `/api/ask?lang=en&q=why do cats purr`.
 - Its answers are spoken in Max's own voice, see below.
 
-## Her Kinyarwanda voice (private test, branch `her-voice`)
-
-Arnan chose Pindo's voice for Kinyarwanda on 24 Dec 2026. `tools/her.py` records 47 common lines, `site/api/_her.py` speaks the rest through `api/voice`, and only when the deployment is not production. Before it may go live: Pindo's price and permission, Arnan's go, then every Kinyarwanda line recorded.
-
 ## Everyday life
 
 `src/life.js` holds the answers to 58 normal-life topics (school, friends, family, sleep, stress, money, work, phones, travel, manners) in all five languages. They cost nothing and still work when the model's daily amount is used up. Health, money and law stay general and name a person to ask; hard moments (bullying, violence, grief, loneliness) get a serious answer. A long story with its own details, and "why?" afterwards, go to the model if it is there.

@@ -17,7 +17,6 @@ WAKING = 3                # what starting up costs, roughly
 LONGEST = 320             # characters in one piece
 lock, visitors, recent = threading.Lock(), {}, {}
 max_ = lexicon = None
-HERS = os.environ.get('VERCEL_ENV') != 'production'  # Kinyarwanda in Pindo's voice: on the private copy only, see _her.py
 
 # ---------- the count ----------
 token = os.environ.get('BLOB_READ_WRITE_TOKEN', '')
@@ -85,17 +84,6 @@ def speak(t, l, rate):
     m = lameenc.Encoder(); m.set_bit_rate(48); m.set_in_sample_rate(sr); m.set_channels(1); m.set_quality(5); m.silence()
     return bytes(m.encode((x * 32767).astype(np.int16).tobytes()) + m.flush())
 
-def woman(t):
-    import lameenc
-    from _her import her
-    for go in (1, 2, 3):  # about one try in four fails
-        try: x, sr = her(t, 10); break
-        except Exception as e:
-            print('her', type(e).__name__, getattr(e, 'code', ''))
-            if go == 3 or getattr(e, 'code', 0) == 429: raise
-    m = lameenc.Encoder(); m.set_bit_rate(48); m.set_in_sample_rate(sr); m.set_channels(1); m.set_quality(5); m.silence()
-    return bytes(m.encode((x * 32767).astype(np.int16).tobytes()) + m.flush())
-
 def greedy(who):  # one visitor: at most 40 sentences a minute and 400 a day
     now = time.time(); l = [t for t in visitors.get(who, []) if now - t < 86400] + [now]
     if len(visitors) > 5000: visitors.clear()
@@ -118,7 +106,6 @@ class handler(BaseHTTPRequestHandler):
         from urllib.parse import parse_qs
         q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}; t0 = time.time()
         try:
-            if HERS and q.get('l') == 'rw': a = woman(q.get('t', 'Muraho! Ndakumva.')[:LONGEST]); return self.send(200, {'hers': True, 'took': round(time.time() - t0, 2), 'sound': round(len(a) / 6000, 2)})
             cold = max_ is None; ok = allowed(); load(); t1 = time.time(); c = time.process_time(); a = speak(q.get('t', 'Hello. I am Max.')[:LONGEST], q.get('l', 'en'), .95); cpu = time.process_time() - c; count(cpu)
             self.send(200, {'cold': cold, 'allowed': ok, 'load': round(t1 - t0, 2), 'took': round(time.time() - t1, 2), 'cpu': round(cpu, 2), 'sound': round(len(a) / 6000 / .95, 2), 'used': used, 'mine': round(mine, 1)})
         except Exception as e: self.send(500, {'error': f'{type(e).__name__}: {e}'[:300]})
@@ -127,10 +114,6 @@ class handler(BaseHTTPRequestHandler):
             if not warm and greedy(who): return self.send(429, {'error': 'slow'})
             key = hashlib.sha1(f'{l} {r} {t}'.encode()).digest()
             if not warm and key in recent: return self.send(200, recent[key], 'audio/mpeg')
-            if HERS and l == 'rw':
-                if warm: return self.send(200, {'ok': 1})
-                try: a = recent[key] = woman(t); return self.send(200, a, 'audio/mpeg')
-                except Exception: pass  # out of reach: he says it himself
             with lock:
                 if not allowed(): return self.send(429, {'error': 'limit'})
                 c = time.process_time(); a = load() if warm else speak(t, l, r); count(time.process_time() - c)
