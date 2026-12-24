@@ -4,10 +4,10 @@ voices-v1.0.bin (github.com/thewh1teagle/kokoro-onnx) and, for Chinese, kokoro-m
 Only new lines are recorded; without a language it also tidies up and writes index.json. Model: Kokoro 82M (Apache 2.0)."""
 import re, sys, json, hashlib, subprocess, pathlib
 import numpy as np, soundfile as sf
-root = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(root / 'site/api')); from _spoken import spoken, VOICE; out = root / 'site/voice'; out.mkdir(exist_ok=True)
+root = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(root / 'site/api')); from _spoken import rwanda, spoken, VOICE; out = root / 'site/voice'; out.mkdir(exist_ok=True)
 js = subprocess.run('npx esbuild tools/lines.mjs --bundle --platform=node --format=esm --log-level=error | node --input-type=module -', shell=True, cwd=root, capture_output=True, text=True, check=True).stdout
 lines = json.loads(js); models = pathlib.Path(sys.argv[1]); todo = sys.argv[2:] or list(lines)
-name = lambda t, l: hashlib.sha1(({'en': 'george2', 'fr': 'george4fr'}.get(l, f'george3{l}') + spoken(t, l)).encode()).hexdigest()[:10]
+name = lambda t, l: hashlib.sha1(({'en': 'george2', 'fr': 'george4fr', 'rw': 'george6rw'}.get(l, f'george3{l}') + spoken(t, l)).encode()).hexdigest()[:10]
 kokoro = chinese = None
 def speak(t, l):
     global kokoro, chinese
@@ -23,7 +23,7 @@ def speak(t, l):
         kokoro = Kokoro(f'{models}/kokoro-v1.0.onnx', f'{models}/voices-v1.0.bin')
     # French is clearer with a little of the model's French voice mixed in; the pitch is brought back down below
     g = kokoro.get_voice_style; who = g('bm_george') * .75 + g('ff_siwis') * .25 if l == 'fr' else 'bm_george'
-    x, sr = kokoro.create(spoken(t, l), voice=who, speed=speed if not short or l == 'fr' else 1.05, lang=lang); return x, sr, short
+    x, sr = kokoro.create(rwanda(spoken(t, l), lambda w: kokoro.tokenizer.phonemize(w, 'en-gb')) if l == 'rw' else spoken(t, l), voice=who, speed=speed if not short or l == 'fr' else 1.05, lang=lang, is_phonemes=l == 'rw'); return x, sr, short
 for l in todo:
     for t in lines[l]:
         f = out / f'{name(t, l)}.mp3'

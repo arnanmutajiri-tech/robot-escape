@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse
 import numpy as np
 here = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(here))
-from _spoken import spoken, VOICE
+from _spoken import rwanda, spoken, VOICE
 
 MONTH, DAY = 9000, 1200   # seconds of computing
 STEP = 15                 # write the count down after this many seconds: at most 600 Blob writes a month
@@ -77,7 +77,7 @@ def speak(t, l, rate):
     import lameenc
     load(); lang, speed = VOICE[l]; short = not re.search(r'[.?!。？！]$', t)
     speed = (1.05 if short and l not in ('fr', 'zh') else speed) / rate
-    x, sr = max_.create(chinese(spoken(t, l)) if l == 'zh' else spoken(t, l), voice='maxfr' if l == 'fr' else 'max', speed=speed, lang=lang or 'cmn', is_phonemes=l == 'zh')
+    x, sr = max_.create(chinese(spoken(t, l)) if l == 'zh' else rwanda(spoken(t, l), lambda w: max_.tokenizer.phonemize(w, 'en-gb')) if l == 'rw' else spoken(t, l), voice='maxfr' if l == 'fr' else 'max', speed=speed, lang=lang or 'cmn', is_phonemes=l in ('zh', 'rw'))
     e = np.sqrt(np.convolve(x ** 2, np.ones(240) / 240, 'same')); on = np.where(e > .008)[0]
     if len(on): x = x[max(0, on[0] - 240):on[-1] + (900 if short else 1900)]
     loud = x[np.abs(x) > .01]; x = np.clip(x * min(8, .11 / np.sqrt((loud ** 2).mean())), -.95, .95)
