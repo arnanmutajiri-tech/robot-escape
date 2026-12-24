@@ -15,7 +15,8 @@ const SAFE = 9000, DEEP = { fr: .88 }; // how long the first sentence may take; 
 let chain = Promise.resolve(), rest = 0, touchUp; const fresh = new Map();
 // Gives the sound the same last touch as the recordings: a little presence, no rumble.
 const polish = () => { if (touchUp) return touchUp; const c = graph(), h = c.createBiquadFilter(), k = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 70; k.type = 'peaking'; k.frequency.value = 3000; k.Q.value = 1; k.gain.value = 2; h.connect(k); k.connect(out); return touchUp = h; };
-const deep = (pitch) => (DEEP[tongue] ?? .95) * (pitch > 1 ? 1.14 : pitch < 1 ? .92 : 1);
+const ENGLISH = /\b(?:the|and|you|your|is|of|with|for|it)\b/i; // a recipe or verse in English while the language is Kinyarwanda
+const deep = (pitch, t = '') => tongue === 'rw' && !ENGLISH.test(t) ? 1 : (DEEP[tongue] ?? .95) * (pitch > 1 ? 1.14 : pitch < 1 ? .92 : 1);
 // Cuts an answer into pieces: the first one short, so he starts soon, the next ones a little longer. The server
 // needs about two thirds of the time a piece lasts, so each one is ready before the one before it ends.
 export function pieces(text) {
@@ -32,7 +33,7 @@ let hidden = () => '';
 const nameless = (t) => { const n = hidden(); return n && !/^(?:arnan|max)$/i.test(n) ? t.replace(new RegExp(`[,，]? ?${n.replace(/[^\p{L}\p{N} ]/gu, '.')}(?![\\p{L}])`, 'gu'), '') : t; };
 // One at a time, because the server speaks one at a time too.
 function make(text, pitch) {
-  const t = nameless(text).trim(), l = tongue, r = deep(pitch), id = `${l} ${r} ${t}`;
+  const t = nameless(text).trim(), l = tongue === 'rw' && ENGLISH.test(t) ? 'en' : tongue, r = deep(pitch, t), id = `${l} ${r} ${t}`;
   if (!fresh.has(id)) {
     const p = chain.then(async () => {
       if (Date.now() < rest) throw 0;
@@ -109,7 +110,7 @@ export const voice = {
         const j = jobs[i], b = await Promise.race([next, wait(j.fresh ? i ? 15000 : SAFE : 3000).then(() => Promise.reject())]); if (!o.live()) break;
         if (!i) { if (ctx.state !== 'running') { await Promise.race([ctx.resume(), wait(150)]); if (ctx.state !== 'running') { ctx.suspend(); return pretend(text, o); } } this.clip = true; ticking = setInterval(show, 33); }
         const n = jobs[i + 1]; if (n) { next = n.fresh ? make(n.t, o.pitch) : n.b; next.catch(() => {}); }
-        const s = ctx.createBufferSource(), rate = j.fresh ? deep(o.pitch) : 1, long = b.duration / rate; s.buffer = b; s.playbackRate.value = rate; s.connect(j.fresh ? polish() : out);
+        const s = ctx.createBufferSource(), rate = j.fresh ? deep(o.pitch, j.t) : 1, long = b.duration / rate; s.buffer = b; s.playbackRate.value = rate; s.connect(j.fresh ? polish() : out);
         at = Math.max(at, ctx.currentTime + .02); s.start(at); nodes.push(s); spans.push({ at, long, from: done, size: j.t.length }); done += j.t.length;
         at += long + (/[.?!。？！]["”’)]*\s*$/.test(j.t) ? .16 : .02);
       }
