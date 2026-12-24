@@ -3,6 +3,8 @@ import Lenis from 'lenis';
 import * as S from './shaders.js';
 import { sound } from './sound.js';
 import { initTalk } from './talk.js';
+import { keep } from './offline.js';
+import { voice } from './voice.js';
 
 ColorManagement.enabled = false;
 const $ = (q) => document.querySelector(q), root = document.documentElement;
@@ -17,7 +19,7 @@ if (!calm && fine) root.classList.add('eyes');
 const canvas = $('#stage');
 let gl;
 try { gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch { root.classList.add('flat', 'ready'); }
-if (gl) start();
+if (gl) start(); else keep(() => false);
 
 async function start() {
   gl.outputColorSpace = LinearSRGBColorSpace; gl.autoClear = false;
@@ -335,7 +337,7 @@ async function start() {
 
   let last = 0, slow = 0, frames = 0, run = true;
   if (location.hash === '#step') { window.robot = { step, ptr, g, setNow: (x, y) => { ptr.x = x; ptr.y = y; ptr.at = now; ptr.cx = (x / asp + .5) * W; ptr.cy = (.5 - y) * H; }, grab, tap, get now() { return now; } }; run = false; }
-  initTalk(R); if (window.robot) window.robot.R = R;
+  initTalk(R); keep(() => R.open || scrollY > 40); setTimeout(() => voice.pack(), 3000); if (window.robot) window.robot.R = R;
   root.classList.add('ready');
   function tick(t) {
     const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; lenis?.raf(t);

@@ -1,5 +1,6 @@
 // Which questions go to the language model behind site/api/ask.mjs, and the talk with it so far.
 // Orders, jokes, maths, Bible verses and everything else Max knows by heart are answered on the page, at once and with his own voice.
+import { lost } from './offline.js';
 const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|\b1994\b|rwanda\w*.{0,40}(?:massacre|killing|civil war)|种族灭绝|大屠杀|图西|胡图/i;
 // "Write a short message to my teacher": these always go there, even if a word in them is also one of Max's orders.
 const WRITE = {
@@ -31,7 +32,7 @@ export const think = {
   big: (t, l) => l === 'en' && BIG.test(t),
   // "Why?" or "make it shorter", soon after one of its answers
   follows: (t) => think.after(t) || Date.now() - at < (/lesson|lecon|lezione|isomo|课/.test(flat(t)) ? 1800000 : 120000) && MORE.test(flat(t)) && words(t) < 12,
-  after: (t) => Date.now() - noted < 120000 && MORE.test(flat(t)) && words(t) < 4.5 && !/^(?:how (?!come|so)|(?:e |ma )?come .|(?:et )?comment .)/.test(flat(t)),
+  after: (t) => Date.now() - noted < 120000 && MORE.test(flat(t)) && words(t) < 4.5 && (words(t) < 2.6 || !/^(?:(?:and|but|so|et|mais|e|ma) )*(?:why (?!(?:is|was|would|not) (?:that|it)$)|pourquoi |perche |kuki |为什么)/.test(flat(t))) && !/^(?:how (?!come|so)|(?:e |ma )?come .|(?:et )?comment .)/.test(flat(t)),
   forget() { past = []; at = noted = 0; },
   // An answer Max knew by heart, so "why?" or "tell me more" can go on from there.
   note(q, say) { past = [...past, [q.slice(0, 700), say]].slice(-3); noted = Date.now(); },
@@ -42,7 +43,7 @@ export const think = {
       const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: q.slice(0, 700), lang, long, mode, past: Date.now() - Math.max(at, noted) < 30 * 60000 ? past : [] }), signal: AbortSignal.timeout?.(55000) });
       const j = await r.json(); if (!j.say) { if (j.error === 'off') off = Date.now() + 36e5; else if (j.error === 'limit') off = Date.now() + 6e5; return { error: j.error ?? 'model' }; }
       past = [...past, [q.slice(0, 700), j.say.slice(0, 6000)]].slice(-3); at = Date.now(); return { say: j.say, long, cut: j.cut };
-    } catch { return { error: 'model' }; }
+    } catch (e) { if (e instanceof TypeError) lost(); return { error: 'model' }; }
   },
 };
 // What is said aloud and what is put on the page. Short answers are only spoken.

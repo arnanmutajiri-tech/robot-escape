@@ -10,6 +10,7 @@ import { MENU } from './skilltext.js';
 import { PACKS } from './lang.js';
 import { ROUGH, BARE } from './name.js';
 import { voice } from './voice.js';
+import { offline } from './offline.js';
 import { sound, beat } from './sound.js';
 import { player, find, label, lookup, styleOf } from './music.js';
 const $ = (q) => document.querySelector(q);
@@ -20,6 +21,8 @@ const touch = matchMedia('(pointer:coarse)').matches;
 // Short lines, so the music starts quickly. The title is on the player.
 const STYLES = { '': 'Something good. Coming up.', rap: 'Rap. Coming up.', afrobeats: 'Afrobeats. Coming up.', amapiano: 'Amapiano. Coming up.', rwandan: 'Rwandan music. Coming up.', gospel: 'Gospel. Coming up.', pop: 'Pop. Coming up.', 'R and B': 'R and B. Coming up.', reggae: 'Reggae. Coming up.', rock: 'Rock. Coming up.', chill: 'Something calm. Coming up.' };
 
+// Without internet he still knows a lot by heart. The rest he puts off politely.
+const WAITS = 'I have no internet in here right now, so this one has to wait. Ask me something I know by heart.', NO_MUSIC = 'Music lives outside, and I have no internet right now. Ask me for a rap. I brought my own beat.', NO_EARS = 'My ears need the internet, but my eyes do not. Type to me.';
 const THINKING = ['Let me think.', 'Give me a second.', 'Good question. One moment.'];
 
 export function initTalk(R) {
@@ -94,7 +97,7 @@ export function initTalk(R) {
         if (/language/.test(failed) && language() !== 'en' && this.ear < PACKS[language()].speech.length - 1) { this.ear++; this.again = setTimeout(() => this.open(), 60); return; } // this browser lacks the language: try the next closest
         if (/not-allowed|service|audio-capture|language/.test(failed) || (failed === 'network' && ++this.fails > 2)) {
           const wasTap = Date.now() - this.tapped < 30000; this.stop(failed !== 'network'); if (!wasTap) return;
-          return say(failed === 'not-allowed' ? 'I need the microphone to hear you. You can also type.' : failed === 'network' ? 'This browser cannot turn speech into text. Type to me instead.' : 'I cannot hear anything here. Type to me instead.');
+          return say(failed === 'not-allowed' ? 'I need the microphone to hear you. You can also type.' : failed === 'network' ? offline() ? NO_EARS : 'This browser cannot turn speech into text. Type to me instead.' : 'I cannot hear anything here. Type to me instead.');
         }
         if (this.queued) {
           const q = this.queued; this.queued = null; if (!/open|more|name/.test(q[2]) || ++this.rounds > 3) return this.fire(q);
@@ -167,6 +170,7 @@ export function initTalk(R) {
   mic.addEventListener('click', async () => {
     if (ear.on) { saying++; voice.stop(); R.speaking = false; return ear.stop(); }
     if (!SR) return say('This browser cannot hear me out. Type to me instead.');
+    if (offline() && !(local && language() === 'en')) return say(NO_EARS);
     if (ear.rec) return;
     ear.tapped = ear.idle = Date.now(); heard.textContent = ''; const first = !kept(); await ear.start();
     say(first ? 'Listening. Next time, just say my name.' : 'Listening.');
@@ -200,14 +204,16 @@ export function initTalk(R) {
     if (text) topic(a); if (a.g) R.gesture(a.g);
     if (a.link) work.hidden = false;
     beat.stop();
-    let line = a.say, v = a.v, then, quiet = false;
+    const blank = plainly && a.miss && offline();
+    let line = blank ? WAITS : a.say, v = blank ? undefined : a.v, then, quiet = false;
     const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); Array.isArray(s) ? tune.found(s) : tune.start(s); };
     $('#find').hidden = true; $('#find').classList.remove('big'); links(); page(); choices();
     switch (a.do) {
-      case 'play': { begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; if (phone && a.where !== 'youtube') spotify(a.style ? `${a.style} music` : 'top hits'); break; }
+      case 'play': { if (offline()) { line = NO_MUSIC; break; } begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; if (phone && a.where !== 'youtube') spotify(a.style ? `${a.style} music` : 'top hits'); break; }
       case 'next': if (playing()) { tune.next(); line = 'Next one.'; quiet = apple; ear.sleepy = true; } else line = 'Next what? Ask me to play something first.'; break;
       case 'music-off': line = playing() ? 'Music off.' : 'Quiet it is.'; if (careful && kept() && playing()) ear.on = true; tune.stop(); break;
       case 'search': {
+        if (offline()) { line = NO_MUSIC; break; }
         // Phones hand a named song to the Spotify app (one tap, a web page may not open an app by itself). Computers play it in the page.
         if (phone && a.where !== 'youtube') { tune.stop(); spotify(a.what, true); line = `${a.what}. ${tr('Tap once, and Spotify opens at your song.')}`; v = ['Tap once, and Spotify opens at your song.']; break; }
         const s = find(a.what), got = s ? [s] : await lookup(a.what); if (n !== busy) return;
@@ -237,6 +243,8 @@ export function initTalk(R) {
       case 'lang': voice.tongue(a.to); ear.ear = 0; voice.unlock(); voice.load(); tongues(); break;
       case 'weather': [line, v] = await weather(a); if (n !== busy) return; break;
       case 'think': {
+        if (offline() && think.writes(a.what.toLowerCase(), language())) { line = WAITS; break; }
+        if (offline()) return reply(text, spoken, others, null, true); // what he knows by heart
         const asked = think.ask(a.what, language()); voice.wake(); asked.then((g) => { const x = g.say && n === busy && !muted && split(g.say, g.long).line; if (x) voice.ready(x); }); const soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
         if (!soon) { await say(THINKING[n % THINKING.length]); if (n !== busy) return; }
         const got = soon ?? await asked; if (n !== busy) return;
@@ -251,6 +259,7 @@ export function initTalk(R) {
         if (a.step) { const x = chef.do(a.step); line = x.say; v = undefined; if (x.do === 'timer') { clearTimeout(timer); timerEnd = Date.now() + x.secs * 1000; timer = setTimeout(ring, x.secs * 1000); } break; }
         if (a.dish) { line = open(a.dish); break; }
         if (a.menu) { line = chef.menu(language(), (d) => { busy++; voice.unlock(); voice.stop(); reply(d[language()][0], false, null, { do: 'cook', dish: d }); }, (x) => { sheet.close(); busy++; voice.unlock(); reply(x, false, null, cooking(`recipe ${x.toLowerCase()}`, 'en')?.dish ? { do: 'cook', ...cooking(`recipe ${x.toLowerCase()}`, 'en') } : { do: 'cook', ask: true, what: x }); }); break; }
+        if (offline()) { line = WAITS; break; }
         const asked = think.ask(a.what, language() === 'rw' ? 'en' : language(), 'chef', true), soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
         if (!soon) { await say('Let me look in my kitchen.'); if (n !== busy) return; }
         const got = soon ?? await asked; if (n !== busy) return; think.forget();
@@ -259,6 +268,7 @@ export function initTalk(R) {
         line = open(d); break;
       }
       case 'skill': {
+        if (offline()) { skills.end(); line = WAITS; break; }
         const asked = think.ask(a.what, language(), a.mode, a.fresh); voice.wake(); asked.then((g) => { if (!g.say || n !== busy || muted) return; const l = a.mode === 'sides' ? argue(g.say) : []; l.length > 1 ? voice.ready(l[0][1], l[0][0] === 'crazy' ? 1.5 : .8) : a.mode !== 'sides' && voice.ready(part(g.say).text); }); const soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
         if (!soon) { await say(a.mode === 'elder' && a.fresh ? 'Come closer to the fire. Let me remember.' : THINKING[n % THINKING.length]); if (n !== busy) return; }
         const got = soon ?? await asked; if (n !== busy) return;
@@ -273,10 +283,10 @@ export function initTalk(R) {
         if (a.mode === 'elder') { if (!s.ways.length) { skills.end(); break; } skills.offer(s.ways); choices(s.ways.map((x) => [x, () => send(x)])); }
         break;
       }
-      case 'look': more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); break;
+      case 'look': if (offline()) { line = WAITS; v = undefined; break; } more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); break;
       case 'verse': more(...a.source); break;
       case 'care': more('Find someone to talk to', 'https://findahelpline.com'); break;
-      case 'site': { const w = window.open(a.url, '_blank'); if (w) w.opener = null; more(`Open ${a.title}`, a.url); if (!w) { line = `${tr(line)} ${tr('Tap here to open it.')}`; v = [a.say, 'Tap here to open it.']; } break; }
+      case 'site': { if (offline()) { line = WAITS; v = undefined; break; } const w = window.open(a.url, '_blank'); if (w) w.opener = null; more(`Open ${a.title}`, a.url); if (!w) { line = `${tr(line)} ${tr('Tap here to open it.')}`; v = [a.say, 'Tap here to open it.']; } break; }
       case 'help': menu(); break;
       case 'status': [line, v] = await status(); break;
       case 'deaf': ear.stop(); break;
@@ -300,7 +310,7 @@ export function initTalk(R) {
   async function status() {
     const t = [tr('All systems up.')], v = ['All systems up.'], c = clock(), en = language() === 'en'; if (en) t.push(`It's ${new Date().toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}.`), v.push(...c);
     try { const b = await navigator.getBattery?.(); if (b && en) { const n = Math.round(b.level * 100); t.push(`Battery at ${n} percent${b.charging ? ', charging' : ''}.`); v.push('Battery at', ...spell(n), b.charging ? 'percent, charging.' : 'percent.'); } } catch { /* not shared */ }
-    const net = navigator.onLine ? 'You are online.' : 'You are offline.'; t.push(tr(net)); v.push(net);
+    const net = !offline() ? 'You are online.' : 'You are offline.'; t.push(tr(net)); v.push(net);
     const g = R.isOut() ? 'The glass is broken.' : 'The glass is holding, for now.'; t.push(tr(g)); v.push(g); return [t.join(' '), v];
   }
   // Links shown under an answer.

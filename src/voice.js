@@ -2,6 +2,7 @@
 // and Android phone and starts at once. New sentences are spoken by the same voice on the site's own server
 // (site/api/voice.py), one sentence at a time; the device's voice only steps in when that is out of reach. iPhones use the phone's own male voice, because there the browser only
 // keeps listening properly after its own speech (WebKit bug 321436).
+import { offline, kept } from './offline.js';
 const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const synth = window.speechSynthesis, wait = (n) => new Promise((r) => setTimeout(r, n));
 let ctx, out, ana, buf, list, listing, nodes = [], stream, ears, ebuf, turn = 0, all;
@@ -10,6 +11,12 @@ const graph = () => { if (ctx) return ctx; ctx = new (window.AudioContext || win
 const index = () => listing ??= fetch('voice/index.json').then((r) => r.json()).then((j) => { list = j; }).catch(() => { listing = null; });
 const file = (t) => list?.[tongue]?.[t] ?? list?.en[t];
 const clip = (t) => { const f = file(t); if (!f) return Promise.reject(); if (!clips.has(f)) { const p = fetch(`voice/${f}.mp3`).then((r) => { if (!r.ok) throw r; return r.arrayBuffer(); }).then((b) => new Promise((y, n) => graph().decodeAudioData(b, y, n))); p.catch(() => clips.delete(f)); clips.set(f, p); if (clips.size > 220) clips.delete(clips.keys().next().value); } return clips.get(f); };
+const quick = () => Object.keys(list[tongue] ?? {}).filter((n) => n.length < 24 && /[.?!。？]$/.test(n));
+// Through the service worker, which keeps them (tools/sw.js). What is already there costs nothing.
+async function store(names, on) {
+  const had = new Set(await caches?.open('eveil-voice').then((c) => c.keys()).then((l) => l.map((r) => r.url.match(/voice\/(.+)\.mp3/)?.[1])).catch(() => []));
+  for (const n of names) { const f = file(n); if (!on() || offline()) return; if (had.has(f)) continue; if (document.hidden) await wait(3000); await fetch(`voice/${f}.mp3`).then((r) => r.arrayBuffer()).catch(() => {}); await wait(60); }
+}
 // ---------- new sentences ----------
 const SAFE = 9000, DEEP = { fr: .88 }; // how long the first sentence may take; how much deeper than the model's own voice
 let chain = Promise.resolve(), rest = 0, touchUp; const fresh = new Map();
@@ -35,7 +42,7 @@ function make(text, pitch) {
   const t = nameless(text).trim(), l = tongue, r = deep(pitch), id = `${l} ${r} ${t}`;
   if (!fresh.has(id)) {
     const p = chain.then(async () => {
-      if (Date.now() < rest) throw 0;
+      if (Date.now() < rest || offline()) throw 0;
       const a = await fetch('api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t, l, r }), signal: AbortSignal.timeout?.(25000) });
       if (!a.ok) { if (a.status === 429 || a.status === 404) rest = Date.now() + 6e5; throw a.status; }
       const b = await a.arrayBuffer(); return new Promise((y, n) => graph().decodeAudioData(b, y, n));
@@ -87,13 +94,16 @@ export const voice = {
     ears = c.createAnalyser(); ears.fftSize = 512; ebuf = new Float32Array(512); c.createMediaStreamSource(stream).connect(ears);
   },
   deaf() { stream?.getTracks().forEach((t) => t.stop()); stream = ears = null; },
-  // Gets the short answers ready first. Computers then fetch the rest quietly; phones fetch a line when it is needed, to save data.
+  // Gets the short answers ready first, then keeps the rest for a visit without internet, one by one: every line on a
+  // computer or a phone on Wi-Fi, the shorter ones on a phone that may be paying for its data.
   async load() {
     if ((apple && tongue === 'en') || all) return; all = true; await index(); if (!list) { all = false; return; }
-    const names = Object.keys(list[tongue] ?? {}), mine = tongue, quick = names.filter((n) => n.length < 24 && /[.?!。？]$/.test(n)).slice(0, small ? 50 : 120); await Promise.allSettled(quick.map(clip));
-    if (small || navigator.connection?.saveData) return;
-    for (const n of names) { if (tongue !== mine) return; if (n.length > 130) continue; if (document.hidden) await wait(3000); if (!clips.has(file(n))) await fetch(`voice/${file(n)}.mp3`).then((r) => r.arrayBuffer()).catch(() => {}); await wait(60); }
+    const mine = tongue; await Promise.allSettled(quick().slice(0, small ? 50 : 120).map(clip)); await kept;
+    const l = navigator.connection, names = Object.keys(list[mine] ?? {}).sort((a, b) => a.length - b.length);
+    await store(l?.saveData ? [] : small && l?.type !== 'wifi' ? names.filter((n) => n.length < 60).slice(0, 260) : names, () => tongue === mine);
   },
+  // A visitor who never opened the talk screen should still find a voice there when the internet is gone.
+  async pack() { if (apple && tongue === 'en' || navigator.connection?.saveData) return; await kept; await index(); if (list && !all) await store(quick().slice(0, small ? 50 : 120), () => !all); },
   async say(text, o) {
     const me = ++turn, live = o.live; this.clip = false; o.live = () => live() && me === turn;
     if (o.muted) return pretend(text, o);

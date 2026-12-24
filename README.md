@@ -108,6 +108,10 @@ a small Vercel function that asks an open language model (Gemma 4) on Cloudflare
 
 The voice model only knows Kiswahili rules, so `rwanda()` in `site/api/_spoken.py` turns Kinyarwanda spelling into sounds itself (c, cy, j, jy, by, r). The recordings and the live answers both use it. After changing a sound, change the `rw` name in `tools/voice.py` too, so the lines are recorded again.
 
+## Without internet
+
+After one visit the site opens offline. `tools/sw.js` is the service worker; `npm run build` fills in its file list and version and writes `site/sw.js` (don't edit that one). The page always comes from the network when there is one, so a new version shows at once; the saved copy is one complete set. `src/voice.js` keeps the recordings: the short lines after a few seconds, the rest of the chosen language once the talk screen opens (phones that are not on Wi-Fi keep only the shorter lines). `src/offline.js` tells Max when he is cut off, and he says politely what has to wait: open questions, writing, music, weather and listening.
+
 ## Everyday life
 
 `src/life.js` holds the answers to 58 normal-life topics (school, friends, family, sleep, stress, money, work, phones, travel, manners) in all five languages. They cost nothing and still work when the model's daily amount is used up. Health, money and law stay general and name a person to ask; hard moments (bullying, violence, grief, loneliness) get a serious answer. A long story with its own details, and "why?" afterwards, go to the model if it is there.
