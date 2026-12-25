@@ -1,6 +1,6 @@
 // Listening, speaking, the camera and the flashlight.
-import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome, thought, visitor } from './mind.js';
-import { think, split } from './think.js';
+import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome, thought, visitor, serious } from './mind.js';
+import { think, split, alike } from './think.js';
 import { skills, argue, part, SIDES, WINNER } from './skills.js';
 import { sheet, el, initSheet } from './sheet.js';
 import { chef, read, cooking } from './chef.js';
@@ -11,7 +11,7 @@ import { PACKS } from './lang.js';
 import { ROUGH, BARE } from './name.js';
 import { voice } from './voice.js';
 import { offline } from './offline.js';
-import { canTape, listen, hear } from './tape.js';
+import { canTape, listen, hear, caller } from './tape.js';
 import { sound, beat } from './sound.js';
 import { player, find, label, lookup, styleOf } from './music.js';
 const $ = (q) => document.querySelector(q);
@@ -126,7 +126,8 @@ export function initTalk(R) {
       state();
     },
     // A song is on and the name was not caught as such: look for something close to it, or for an order that needs no name.
-    overMusic(t, says, final) {
+    overMusic(t, says = null, final) {
+      says ??= [t];
       WAKE.lastIndex = 0; if (WAKE.test(t)) return t;
       for (const x of says) { const m = x.match(ROUGH); if (m && (final || m[0].length < x.length)) return `${NAME} ${x.slice(m[0].length)}`.trim(); }
       const order = final && says.find((x) => BARE.test(x)); return order ? `${NAME} ${order}` : t;
@@ -177,14 +178,43 @@ export function initTalk(R) {
   const tape = {
     on: false, live: false, busy: false, cut: null, until: 0, idle: 0, wasted: 0, dead: 0, fails: 0,
     get can() { return canTape && language() !== 'rw' && Date.now() > this.dead; }, // the free speech model does not know Kinyarwanda
-    get own() { return this.can && (plain || apple) && !offline(); },
+    get own() { return this.can && (plain || apple || (android && playing() && this.both)) && !offline(); },
+    // Over a song every loud moment costs a little of the free day, so there is a limit: 10 a minute and 240 a day for each
+    // visitor. both is false when that is used up, or when this phone cannot play and listen at the same time.
+    calls: [], deaf: false,
+    get both() { return !this.deaf && this.today() < 240; },
+    today(add) { const d = new Date().toDateString(); let x = {}; try { x = JSON.parse(localStorage.getItem('max-calls')) ?? {}; } catch { /* storage is off */ } const n = x.d === d ? x.n : 0; if (add) try { localStorage.setItem('max-calls', JSON.stringify({ d, n: n + 1 })); } catch { /* storage is off */ } return n; },
     awake() { return Date.now() < this.until; },
-    wake(ms = 12000) { this.until = Date.now() + ms; this.idle = Date.now(); this.wasted = 0; clearTimeout(this.doze); this.doze = setTimeout(() => state(), ms + 30); },
-    start(awake = true) { this.halt(); this.on = true; ear.armed = ear.slept = false; keep(true); this.wasted = 0; this.idle = Date.now(); if (awake) this.wake(15000); voice.unlock(); state(); hear(null, language()).catch(() => {}); this.open(); },
+    wake(ms = 12000) { this.until = Date.now() + ms; this.idle = Date.now(); this.wasted = 0; clearTimeout(this.doze); this.doze = setTimeout(() => { if (this.on && !this.awake() && tune.held && !R.speaking && !this.busy) this.back(); state(); }, ms + 30); },
+    start(awake = true) { this.halt(); this.on = true; tune.hold(); ear.armed = ear.slept = false; keep(true); this.wasted = 0; this.idle = Date.now(); if (awake) this.wake(15000); voice.unlock(); state(); hear(null, language()).catch(() => {}); this.open(); },
     halt() { clearTimeout(this.next); this.cut?.abort(); this.cut = null; this.live = this.busy = false; },
     stop(forget = true) { if (!this.on) return; this.on = false; this.until = 0; this.halt(); if (forget) keep(false); state(); },
     after() { if (!this.on) return; if (!ear.sleepy) this.wake(); ear.sleepy = false; this.soon(); },
-    soon() { clearTimeout(this.next); this.next = setTimeout(() => { if (this.on && !this.cut && !R.speaking && !ear.held && !playing() && !document.hidden) this.open(); }, 120); }, // he may go straight on with another line
+    soon() { clearTimeout(this.next); this.next = setTimeout(() => { if (this.on && !this.cut && !R.speaking && !ear.held && !document.hidden) playing() && !tune.held ? this.over() : this.open(); }, 120); }, // he may go straight on with another line
+    // The song goes on, and he waits for his name again.
+    back() { if (!tune.held) return; this.halt(); this.until = 0; tune.resume(); this.soon(); },
+    // While a song plays: only his name, or a clear order about the music, gets through (caller in tape.js).
+    async over() {
+      if (!this.both) return state(); if (!tune.sounding) { this.next = setTimeout(() => this.soon(), 700); return; }
+      const cut = this.cut = new AbortController(), mine = () => this.cut === cut; state();
+      try {
+        await listen(voice.context(), cut.signal, {
+          open: () => { this.live = true; state(); setTimeout(() => { if (mine() && !tune.sounding) { this.deaf = true; this.halt(); tune.hold(); tune.resume(); state(); } }, 1500); }, // the open microphone stopped the song
+          call: async (c) => {
+            const now = Date.now(); this.calls = this.calls.filter((t) => now - t < 60000); if (this.calls.length >= (c.whole ? 10 : 5)) return; if (!this.both) { this.halt(); swap(); return state(); }
+            this.calls.push(now); this.today(true);
+            try { const t = ear.overMusic((await hear(await c.sound(), language())).replace(/[.!?。！？\s]+$/, ''), null, true); if (mine()) this.called(t, c); } catch { /* the next one */ }
+          },
+        }, caller);
+      } catch (e) { if (!mine()) return; this.halt(); if (e?.name === 'NotAllowedError') this.stop(); else this.deaf = true; state(); }
+    },
+    async called(t, c) {
+      WAKE.lastIndex = 0; const m = WAKE.exec(t); if (!m) return c.miss();
+      t = t.slice(m.index).replace(/^[^\p{L}]+/u, ''); this.halt(); tune.hold(); R.perk(); if (!R.open) show(true, true); this.wake(9000); 
+      const order = t.match(ORDER)?.[0]; if (order) { t = order; c.whole = true; } heard.textContent = t; // the song may have sung on after it
+      if (!c.whole || /^(?:name|open|none)$/.test(ready(t))) return this.open(); // the song is quiet now: he hears the rest properly
+      state(); busy++; await reply(t, true); this.back(); this.soon();
+    },
     async open() {
       const cut = this.cut = new AbortController(), mine = () => this.cut === cut; state();
       try {
@@ -197,7 +227,7 @@ export function initTalk(R) {
     },
     async pause(p, mine) {
       const awake = this.awake(), go = () => mine() && p.still(); if (awake) { this.busy = true; state(); }
-      let t = await hear(await p.sound(), language()); this.fails = 0; if (!go()) return;
+      let t = await hear(await p.sound(), language(), awake); this.fails = 0; if (!go()) return;
       WAKE.lastIndex = 0; const m = t && !awake ? WAKE.exec(t) : null; if (m) t = t.slice(m.index).replace(/^[^\p{L}]+/u, '');
       if (!t || (!awake && !m)) { // noise, or people talking to each other
         p.drop(); this.busy = false; if (awake) heard.textContent = ''; state();
@@ -206,7 +236,7 @@ export function initTalk(R) {
       if (m) { this.wake(); R.perk(); if (!R.open) show(true, true); }
       heard.textContent = t; const need = { open: 2600, name: 1500, more: 1000, none: 1100 }[ready(t)] ?? 0; // how long it must have been quiet before this is the whole sentence
       while (go() && p.silence() < need) await wait(40); if (!go()) return;
-      this.halt(); state(); busy++; await reply(t, true); this.soon();
+      this.halt(); state(); busy++; const only = ready(t) === 'name'; await reply(t, true); if (!only) this.back(); this.soon();
     },
     // No microphone, or no answer from the speech model: the phone's own ears instead, if it has any.
     lost(e) {
@@ -217,13 +247,14 @@ export function initTalk(R) {
       ear.tapped = ear.idle = Date.now(); ear.empty = 0; ear.start().then(() => say('Listening.'));
     },
   };
+  const ORDER = /^.{0,12}?(?:(?:stop|pause|turn off) (?:the |this )?(?:music|song)|(?:play )?(?:the )?next song|arr[eê]te la musique|(?:chanson|musique) suivante|ferma la musica|关掉音乐|停止音乐|下一首)/i;
   // The language decides which ears are the right ones.
-  const swap = () => { if (tape.on && !tape.can && SR && !plain) { tape.stop(false); ear.on = true; } else if (ear.on && tape.own) { ear.stop(false); tape.on = true; } };
+  const swap = () => { if (tape.on && SR && !plain && (!tape.can || (android && !tape.own))) { tape.stop(false); ear.on = true; } else if (ear.on && tape.own) { ear.stop(false); tape.on = true; } };
   setInterval(() => { if (ear.waits) ear.level(); ear.duck(); }, 80);
   function state() {
-    const s = R.speaking ? 'speaking' : ear.rec && ear.on ? (ear.awake() ? 'listening' : 'standby') : tape.busy || (tape.cut && !tape.live) ? 'thinking' : tape.live ? (tape.awake() ? 'listening' : 'standby') : ear.rec ? 'closing' : 'off';
+    const s = R.speaking ? 'speaking' : ear.rec && ear.on ? (ear.awake() ? 'listening' : 'standby') : tape.busy || (tape.cut && !tape.live) ? 'thinking' : tape.live ? (tape.awake() ? 'listening' : 'standby') : ear.rec ? 'closing' : tape.on && tune.sounding ? 'song' : tape.on && (!tune.on || tape.both) ? 'thinking' : 'off';
     chat.dataset.state = s; tune.volume(s === 'speaking' || s === 'listening' ? 8 : Date.now() < ear.dip ? 14 : ear.on && !phone ? Math.min(loud, loud === 100 ? 90 : 60) : loud); R.listening = s === 'listening';
-    sign.textContent = { speaking: 'Speaking', listening: 'Listening', thinking: 'One moment', standby: `Mic on. Say "${NAME}"`, closing: 'Closing the microphone', off: 'Microphone off' }[s];
+    sign.textContent = { speaking: 'Speaking', listening: 'Listening', thinking: 'One moment', standby: `Mic on. Say "${NAME}"`, closing: 'Closing the microphone', song: 'Tap Speak to interrupt', off: 'Microphone off' }[s];
     const live = ear.on || tape.on, now = tape.on ? tape.awake() && !R.speaking : ear.on; voice.mode(ear.on || !!ear.rec || (tape.on && !R.speaking)); mic.setAttribute('aria-pressed', now); mic.querySelector('span').textContent = now ? 'Mic off' : 'Speak';
     pill.hidden = R.open || !(live || ear.armed || ear.slept); pill.classList.toggle('on', live);
     const [a, b] = live ? [`Mic on. Say "${NAME}"`, 'Turn off'] : [`Tap anywhere, then say "${NAME}"`, '']; if ($('#ear span').textContent !== a) { $('#ear span').textContent = a; $('#ear b').textContent = b; }
@@ -239,6 +270,8 @@ export function initTalk(R) {
     ear.tapped = ear.idle = Date.now(); ear.empty = 0; heard.textContent = ''; const first = !kept(); await ear.start();
     say(first ? 'Listening. Next time, just say my name.' : 'Listening.');
   });
+  // One tap on him interrupts a song.
+  addEventListener('pointerup', (e) => { if (touch && R.open && tune.sounding && (tape.on || ear.on) && !e.target.closest?.('a,button,input,textarea,iframe,#sheet')) { if (ear.on) { ear.stop(false); } if (tape.can && !offline()) tape.start(); } });
   pill.addEventListener('click', (e) => { e.stopPropagation(); ear.stop(); tape.stop(); });
   // Coming back: listen by itself if the browser remembers the permission. iPhones need one tap on each visit.
   async function resume() {
@@ -258,10 +291,14 @@ export function initTalk(R) {
 
   /* ---------- answering ---------- */
   // The song starts at once, softly, under the spoken line. iPhones play one sound at a time, so there the line is only shown.
-  let missed = 0, misses = 0;
+  const plain1 = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  let missed = 0, misses = 0, doubt = ''; // doubt: what he thinks was meant, while he waits for a yes
+  const YES = /^(?:yes|yeah|yep|yup|sure|correct|exactly|right|that'?s (?:it|right)|oui|ouais|exact|s[iì]|esatto|giusto|yego|ego|是|是的|对|对的)\b.{0,12}$|^(?:是|对)/i;
   async function reply(text, spoken, others, act, plainly) {
+    if (spoken) { text = serious(text); others = others?.map(serious); }
     heard.textContent = text; work.hidden = true;
-    const a = act ?? answer(text, { out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd, typed: !spoken, brain: !plainly && think.ready }, others); const n = ++busy; ear.held = false;
+    if (doubt && spoken !== undefined && !act) { const d = doubt; doubt = ''; if (YES.test(text.replace(/[^\p{L}\p{N}' ]/gu, '').trim())) { choices(); return reply(d, false); } }
+    const about = () => ({ out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd, typed: !spoken, brain: !plainly && think.ready }), a = act ?? answer(text, about(), others); const n = ++busy; ear.held = false;
     if (!a) return;
     if (a.miss) { misses = Date.now() - missed < 30000 ? misses + 1 : 1; missed = Date.now(); if (spoken && misses > 2) { ear.until = tape.until = 0; return state(); } } // probably not talking to us
     if (a.lang) { voice.tongue(a.lang); ear.ear = 0; voice.unlock(); voice.load(); tongues(); }
@@ -270,7 +307,7 @@ export function initTalk(R) {
     beat.stop();
     const blank = plainly && a.miss && offline();
     let line = blank ? WAITS : a.say, v = blank ? undefined : a.v, then, quiet = false;
-    const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); tape.halt(); Array.isArray(s) ? tune.found(s) : tune.start(s); };
+    const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); tape.halt(); tape.until = 0; Array.isArray(s) ? tune.found(s) : tune.start(s); };
     $('#find').hidden = true; $('#find').classList.remove('big'); links(); page(); choices();
     switch (a.do) {
       case 'play': { if (offline()) { line = NO_MUSIC; break; } begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; if (phone && a.where !== 'youtube') spotify(a.style ? `${a.style} music` : 'top hits'); break; }
@@ -309,9 +346,16 @@ export function initTalk(R) {
       case 'think': {
         if (offline() && think.writes(a.what.toLowerCase(), language())) { line = WAITS; break; }
         if (offline()) return reply(text, spoken, others, null, true); // what he knows by heart
-        const asked = think.ask(a.what, language()); voice.wake(); asked.then((g) => { const x = g.say && n === busy && !muted && split(g.say, g.long).line; if (x) voice.ready(x); }); const soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
+        const asked = think.ask(a.what, language(), undefined, false, spoken && { alts: (others ?? []).slice(0, 3) }); voice.wake(); asked.then((g) => { const x = g.say && !g.heard && n === busy && !muted && split(g.say, g.long).line; if (x) voice.ready(x); }); const soon = await Promise.race([asked, wait(1100)]); if (n !== busy) return;
         if (!soon) { await say(THINKING[n % THINKING.length]); if (n !== busy) return; }
         const got = soon ?? await asked; if (n !== busy) return;
+        if (got.say || got.heard) misses = 0;
+        if (got.heard && plain1(got.heard) !== plain1(a.what)) { // some words had come out wrong
+          if (!alike(a.what, got.heard)) { think.forget(); doubt = got.heard; line = `${tr('Did you mean this?').replace(/[?？]$/, '')} “${got.heard}”?`; v = ['Did you mean this?']; then = () => choices([[got.heard, () => { doubt = ''; reply(got.heard, false); }]]); break; }
+          heard.textContent = got.heard; const k = answer(got.heard, { ...about(), mended: true }); // now it may be something he knows or does by himself
+          if (k && !k.miss && !/^(?:think|look)$/.test(k.do ?? '')) return reply(got.heard, spoken, null, k);
+          if (!got.say) return reply(got.heard, false);
+        }
         if (got.say) { const s = split(got.say, got.long); if (s.page) page(s.page); line = s.line ?? 'Done. It is on the screen, ready to copy.'; v = s.line ? null : [line]; thought(line, v ?? undefined); break; }
         if (got.error === 'limit' || got.error === 'slow') { more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); line = got.error === 'slow' ? 'One moment. You ask faster than I think.' : 'I have done all my deep thinking for today. This one I can only look up.'; break; }
         return reply(text, spoken, others, null, true); // no model: what it would have said on its own

@@ -1,7 +1,7 @@
 // Which questions go to the language model behind site/api/ask.mjs, and the talk with it so far.
 // Orders, jokes, maths, Bible verses and everything else Max knows by heart are answered on the page, at once and with his own voice.
 import { lost } from './offline.js';
-const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|\b1994\b|rwanda\w*.{0,40}(?:massacre|killing|civil war)|种族灭绝|大屠杀|图西|胡图/i;
+const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|\b1994\b|\b[gj](?:e|i|ea)nn?[aeoiy]{0,2}[ -]?[aeo]?[ -]?(?:side|cide)s?\b|rwanda\w*.{0,40}(?:massacre|killing|civil war)|种族灭绝|大屠杀|图西|胡图/i;
 // "Write a short message to my teacher": these always go there, even if a word in them is also one of Max's orders.
 const WRITE = {
   en: /^(?:(?:please|now|okay|ok|so|and|max|can you|could you|will you|would you|i want you to|i need you to|help me(?: to)?|try to) )*(?:(?:write|draft|compose|rewrite|proofread|summari[sz]e|translate|paraphrase|correct|fix)\b(?! (?:it|that|this) down)(?= .)|(?:make|create|generate|give me|prepare|do|i need|i want) (?:me |up )?(?:an?|some|the|my) (?:\w+ ){0,4}(?:essay|message|letter|e-?mail|paragraph|speech|poem|caption|summary|article|introduction|conclusion|bio|biography|apology|invitation|cover letter|report|plan|schedule|timetable|recipe|dialogue|script|code|program|function|text (?:to|for))\b)/,
@@ -36,16 +36,28 @@ export const think = {
   forget() { past = []; at = noted = 0; },
   // An answer Max knew by heart, so "why?" or "tell me more" can go on from there.
   note(q, say) { past = [...past, [q.slice(0, 700), say]].slice(-3); noted = Date.now(); },
-  async ask(q, lang, mode, fresh) {
+  // spoken: { alts } when the words came through a speech recogniser. Then the answer may hold heard, the words as they were meant.
+  async ask(q, lang, mode, fresh, spoken) {
     if (fresh) this.forget();
     const long = !mode && LONG.test(flat(q.toLowerCase())) && !/^(?:what|who|why|how|when|where|is|are)\b/i.test(q);
     try {
-      const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: q.slice(0, 700), lang, long, mode, past: Date.now() - Math.max(at, noted) < 30 * 60000 ? past : [] }), signal: AbortSignal.timeout?.(55000) });
-      const j = await r.json(); if (!j.say) { if (j.error === 'off') off = Date.now() + 36e5; else if (j.error === 'limit') off = Date.now() + 6e5; return { error: j.error ?? 'model' }; }
-      past = [...past, [q.slice(0, 700), j.say.slice(0, 6000)]].slice(-3); at = Date.now(); return { say: j.say, long, cut: j.cut };
+      const r = await fetch('api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: q.slice(0, 700), lang, long, mode, ...(spoken && { heard: true, alts: spoken.alts }), past: Date.now() - Math.max(at, noted) < 30 * 60000 ? past : [] }), signal: AbortSignal.timeout?.(55000) });
+      const j = await r.json(); if (!j.say && j.heard) return { heard: j.heard, say: '' };
+      if (!j.say) { if (j.error === 'off') off = Date.now() + 36e5; else if (j.error === 'limit') off = Date.now() + 6e5; return { error: j.error ?? 'model' }; }
+      past = [...past, [(j.heard ?? q).slice(0, 700), j.say.slice(0, 6000)]].slice(-3); at = Date.now(); return { say: j.say, heard: j.heard, long, cut: j.cut };
     } catch (e) { if (e instanceof TypeError) lost(); return { error: 'model' }; }
   },
 };
+// Can the one have been misheard as the other? Only then a correction is used without asking. Letters that sound alike
+// count as the same. A number or a "not" that was clearly said may never disappear or turn up.
+const sound = (t) => flat(t.toLowerCase()).replace(/ph/g, 'f').replace(/[^\p{L}\p{N}]/gu, '').replace(/[bp]/g, 'p').replace(/[dt]/g, 't').replace(/[gkcq]/g, 'k').replace(/[sz]/g, 's').replace(/[fv]/g, 'f').replace(/[mn]/g, 'n').replace(/[lr]/g, 'l').replace(/[aeiouyhw]+/g, 'a').replace(/(.)\1+/g, '$1');
+const NOT = /\b(?:not|no|never|\w+n['’]?t|cannot|pas|jamais|non|mai|si|nta)\b|不|没/i, COUNT = /\b(?:one|won|two|to|too|three|four|for|five|six|seven|eight|ate|nine|ten|eleven|twelve|\w+teen|\w+ty|hundred|half|un|deux|trois|quatre|cinq|sept|huit|neuf|dix|due|tre|quattro|cinque|sei|sette|otto|nove|dieci)\b/i, digits = (t) => (t.match(/\d+/g) ?? []).join();
+export function alike(a, b) {
+  if (digits(a) !== digits(b) && (digits(a) || !COUNT.test(a)) || NOT.test(a) !== NOT.test(b)) return false; if (/[\u4e00-\u9fff]/.test(a + b)) return Math.min(a.length, b.length) / Math.max(a.length, b.length) > .5;
+  const x = sound(a), y = sound(b); let row = [...Array(y.length + 1).keys()];
+  for (let i = 1; i <= x.length; i++) { const n = [i]; for (let j = 1; j <= y.length; j++) n[j] = Math.min(row[j] + 1, n[j - 1] + 1, row[j - 1] + (x[i - 1] !== y[j - 1])); row = n; }
+  return 1 - row[y.length] / Math.max(x.length, y.length, 1) >= .65;
+}
 // What is said aloud and what is put on the page. Short answers are only spoken.
 export function split(say, long) {
   const code = /```/.test(say), text = say.replace(/^#+ */gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^\* /gm, '- '), n = words(text.replace(/\s+/g, ' '));
