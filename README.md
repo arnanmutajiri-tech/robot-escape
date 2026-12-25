@@ -174,5 +174,6 @@ npm run build   # bundles src/ into site/js/main.js
 ## On a phone
 - Portrait and landscape have their own sizes at the end of `site/style.css` (`pointer: coarse`): buttons of 44 px, one Close button at the top, and the talk screen lifts above the keyboard (`lift` in `src/talk.js`).
 - Max has his own recorded voice on iPhones too, also with the ringer switched off (`loudly` in `src/voice.js`).
-- Some browsers cannot turn speech into text (Firefox, and an iPhone home screen app when Apple's service does not answer). Then `src/tape.js` records one question and `site/api/hear.mjs` has Whisper on Cloudflare's free plan write it down. Not for Kinyarwanda, which that model does not know.
+- Hearing on an iPhone, and in browsers that cannot turn speech into text: `src/tape.js` keeps the microphone open during the conversation and finds the pauses, and `site/api/hear.mjs` has Whisper on Cloudflare's free plan write down what was said. If that fails twice, the phone's own service takes over. Android and computers use the browser's own service. Whisper does not know Kinyarwanda, so there the phone's own service stays.
+- Sound (`src/sound.js`) is on for everybody from the first tap, click or key. There is no switch, but "sound off" works as an order. No hum or buzz, ever.
 - Home screen: `site/manifest.webmanifest`, `site/icons/`, and the `apple-` lines in `index.html`.

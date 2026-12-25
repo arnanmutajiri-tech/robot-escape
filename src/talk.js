@@ -186,7 +186,7 @@ export function initTalk(R) {
     after() { if (!this.on) return; if (!ear.sleepy) this.wake(); ear.sleepy = false; this.soon(); },
     soon() { clearTimeout(this.next); this.next = setTimeout(() => { if (this.on && !this.cut && !R.speaking && !ear.held && !playing() && !document.hidden) this.open(); }, 120); }, // he may go straight on with another line
     async open() {
-      const cut = this.cut = new AbortController(), mine = () => this.cut === cut;
+      const cut = this.cut = new AbortController(), mine = () => this.cut === cut; state();
       try {
         await listen(voice.context(), cut.signal, {
           open: () => { if (mine()) { this.live = true; state(); } },
