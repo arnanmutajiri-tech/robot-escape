@@ -31,10 +31,10 @@ export default {
     if (Date.now() < rest) return send(429, { error: 'limit' });
     if (!trial && greedy(req)) return send(429, { error: 'slow' });
     try {
-      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${MODEL}`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({ audio: Buffer.from(sound).toString('base64'), language: lang, vad_filter: true, initial_prompt: 'Hey Max.' }),
-      });
+      // Usually an answer takes half a second. When it takes longer, a second try overtakes the first.
+      const body = JSON.stringify({ audio: Buffer.from(sound).toString('base64'), language: lang, vad_filter: true });
+      const ask = () => fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${MODEL}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000), body });
+      const first = ask(), slow = await Promise.race([first.then(() => false, () => true), new Promise((y) => setTimeout(y, 900, true))]), r = slow ? await Promise.any([first, ask()]) : await first;
       const j = await r.json().catch(() => null);
       if (!r.ok) {
         const code = j?.errors?.[0]?.code; console.error('Whisper refused:', r.status, code ?? '');
