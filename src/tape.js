@@ -44,9 +44,25 @@ export function finder(rate, on) {
   };
 }
 
+// Finds somebody calling over a song. What the phone leaves of its own music in the microphone goes on and on; a voice
+// stands out from it for a moment. on.call(c): c.sound() is that moment, c.whole is true if it ended by itself.
+// c.miss() says that it was only the song, and makes it harder to be taken for a voice again.
+export function caller(rate, on) {
+  const ms = 2048 / rate * 1000; let level = .02, hard = 1, last = [], parts = [], from = 0, taking = false, quiet = 0, x1 = 0, y1 = 0; const k = 1 / (1 + 2 * Math.PI * 350 / rate);
+  return (d) => {
+    let s = 0; for (const x of d) { y1 = k * (y1 + x - x1); x1 = x; s += y1 * y1; } const v = Math.sqrt(s / d.length), loud = v > Math.max(.008, level * 1.5 * hard); // without the drums and the bass
+    level += (v - level) * (taking ? .006 : v < level ? .12 : .04); hard = Math.max(1, hard * (1 - ms * .00002));
+    parts.push(d); last.push(loud); if (last.length > 5) last.shift();
+    if (!taking) { if (last.filter(Boolean).length >= 3) { taking = true; quiet = 0; from = 0; } else if (parts.length > 700 / ms) parts.shift(); return; }
+    from += ms; quiet = loud ? 0 : quiet + ms; if (quiet < 520 && from < 3600) return;
+    const cut = parts, whole = quiet >= 520; parts = parts.slice(-Math.ceil(300 / ms)); taking = false; last = [];
+    if (from - quiet > 90) on.call({ sound: () => pack(cut, rate), whole, miss: () => { hard = Math.min(1.5, hard * 1.08); } });
+  };
+}
+
 let ready;
 // Listens until signal ends it. Throws when there is no microphone, or when an iPhone hands over nothing.
-export async function listen(ctx, signal, on) {
+export async function listen(ctx, signal, on, kind = finder) {
   const end = new Promise((y) => signal.addEventListener('abort', y, { once: true }));
   const module = ready ??= ctx.audioWorklet.addModule('js/ear.js'); module.catch(() => { ready = null; });
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -54,7 +70,7 @@ export async function listen(ctx, signal, on) {
   try {
     await module; if (signal.aborted) return; ctx.resume();
     src = ctx.createMediaStreamSource(stream); low = ctx.createBiquadFilter(); low.type = 'highpass'; low.frequency.value = 90; node = new AudioWorkletNode(ctx, 'ear', { channelCount: 1, channelCountMode: 'explicit' });
-    const find = finder(ctx.sampleRate, on); let got = false; const first = new Promise((y) => { node.port.onmessage = (e) => { if (signal.aborted) return; if (!got) { got = true; y(true); on.open(); } find(e.data); }; });
+    const find = kind(ctx.sampleRate, on); let got = false; const first = new Promise((y) => { node.port.onmessage = (e) => { if (signal.aborted) return; if (!got) { got = true; y(true); on.open(); } find(e.data); }; });
     src.connect(low); low.connect(node); node.connect(ctx.destination); // it plays nothing; some browsers only run what is connected
     if (!await Promise.race([first, end, new Promise((r) => setTimeout(r, 2500))]) && !signal.aborted) throw new Error('silent');
     await Promise.race([end, new Promise((_, n) => { stream.getAudioTracks()[0].onended = () => n(new Error('ended')); })]);

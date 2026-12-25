@@ -558,6 +558,8 @@ export function answer(raw, c, others = []) {
   // a thing we know, in a sentence we do not: one is clear enough, two need a question
   const about = lang === 'en' && !(asks && t.split(' ').length > 4) ? subjects(t) : [];
   if (about.length === 1) { const r = direct(order(about[0], t), c); if (r) return finish(r, t, c); }
+  // Spoken words that fit nothing: the model works out what was meant, before he asks back.
+  if (calm && !c.typed && !c.mended && (called || (lang === 'zh' ? t.length > 2 : t.includes(' ')))) return { ...ponder(), miss: true };
   if (about.length > 1) return finish(choose(about[0], about[1], t), t, c);
   if (long && top >= (p?.maybe ?? (asks ? .74 : .6)) && top - next < .06) { const [a, b] = [best, runner].map((x) => topicOf(x[1])); if (a && b && a !== b) return finish(choose(a, b, `${best[1]}`), t, c); }
   if (long && top >= (p?.maybe ?? (asks ? .74 : .6))) { offer = best[1]; said = null; return { ask: true, soft: true, say: `${tr('Did you mean this?').replace(/[?？]$/, '')} “${best[0]}”?`, v: ['Did you mean this?'] }; }

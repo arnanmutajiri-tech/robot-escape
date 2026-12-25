@@ -54,7 +54,7 @@ export async function lookup(ask) {
 // enough and later songs start by themselves.
 const HOST = 'https://www.youtube-nocookie.com';
 export function player(box, title, tap) {
-  let frame, up = false, on = false, style = '', now = null, bag = [], loud = 80, tries = 0, late = 0, playing = false, spare = [];
+  let frame, up = false, on = false, style = '', now = null, bag = [], loud = 80, tries = 0, late = 0, playing = false, spare = [], still = false;
   const post = (func, args = []) => (up || func === 'addEventListener') && frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), HOST);
   const draw = () => {
     if (!bag.length) { bag = ALL.filter((s) => !s.named && (style ? s.style === style : s.style !== 'chill')); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag.length > 1 && bag.at(-1) === now) bag.reverse(); }
@@ -67,12 +67,16 @@ export function player(box, title, tap) {
   for (const ev of ['pointerup', 'keyup']) addEventListener(ev, () => { if (on && !playing && !tap.hidden) { post('playVideo'); post('setVolume', [loud]); } });
   const p = {
     get on() { return on; }, cold,
+    // Really sounding now, and paused by Max to hear somebody.
+    get sounding() { return on && playing; }, get held() { return on && still; },
+    hold() { if (on && !still) { still = true; post('pauseVideo'); } },
+    resume() { if (!on || !still) return; still = false; watch(); post('playVideo'); },
     pick(s) { if (style !== (s || '')) { style = s || ''; bag = []; } tries = 0; return draw(); },
     // Several finds for one request: the first plays, the others step in if it is blocked where the visitor lives.
     found([song, ...others]) { p.pick(''); p.start(song); spare = others; return song; },
     start(song = draw()) {
       spare = [];
-      now = song; on = true; if (!style) bag = []; title.textContent = `${song.artist}, ${song.title}`; box.hidden = false; watch();
+      now = song; on = true; still = false; if (!style) bag = []; title.textContent = `${song.artist}, ${song.title}`; box.hidden = false; watch();
       if (frame && up) { post('loadVideoById', [song.id]); post('setVolume', [loud]); frame.title = `YouTube player: ${song.title}`; return song; }
       frame?.remove(); up = false; const f = frame = document.createElement('iframe'); f.title = `YouTube player: ${song.title}`; f.allow = 'autoplay; encrypted-media; fullscreen'; f.referrerPolicy = 'strict-origin-when-cross-origin';
       f.addEventListener('load', () => { if (f !== frame) return; f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), HOST); post('addEventListener', ['onError']); post('addEventListener', ['onStateChange']); });
@@ -80,7 +84,7 @@ export function player(box, title, tap) {
       box.querySelector('.tv').append(f); return song;
     },
     next() { return p.start(draw()); },
-    stop() { if (!on) return; on = false; clearTimeout(late); if (up) post('stopVideo'); else { frame?.remove(); frame = null; } box.hidden = true; },
+    stop() { if (!on) return; on = still = playing = false; clearTimeout(late); if (up) post('stopVideo'); else { frame?.remove(); frame = null; } box.hidden = true; },
     volume(v) { if (v !== loud) { loud = v; post('setVolume', [v]); } },
   };
   addEventListener('message', (e) => {
@@ -89,6 +93,8 @@ export function player(box, title, tap) {
     if (d.event === 'onReady') { up = true; post('setVolume', [loud]); if (on) post('playVideo'); else post('stopVideo'); }
     if (!on) return;
     const s = d.event === 'onStateChange' ? d.info : d.event === 'infoDelivery' ? d.info?.playerState : undefined;
+    if (s === 2) playing = false;
+    if (s === 1 && still && d.event === 'onStateChange') still = false; // the visitor pressed play
     if (s === 1) { playing = true; tries = 0; clearTimeout(late); tap.hidden = true; }
     if (d.event === 'onError' && spare.length) { const l = spare.slice(1); p.start(spare[0]); spare = l; }
     else if ((d.event === 'onError' && tries++ < 5) || (d.event === 'onStateChange' && s === 0)) p.next();
