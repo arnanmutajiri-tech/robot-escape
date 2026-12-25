@@ -4,7 +4,7 @@
 const MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/openai/gpt-oss-20b']; // the second only if the first one is gone
 const LANGS = { en: 'English', fr: 'French', it: 'Italian', rw: 'Kinyarwanda', zh: 'Simplified Chinese' };
 // The genocide against the Tutsi is only answered with the page's own checked words and links, never by a model.
-const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|\b1994\b|rwanda\w*.{0,40}(?:massacre|killing|civil war)|种族灭绝|大屠杀|图西|胡图/i;
+const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|\b1994\b|\b[gj](?:e|i|ea)nn?[aeoiy]{0,2}[ -]?[aeo]?[ -]?(?:side|cide)s?\b|rwanda\w*.{0,40}(?:massacre|killing|civil war)|种族灭绝|大屠杀|图西|胡图/i;
 const send = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const seen = new Map(); let rest = 0;
 const ours = (req, url) => {
@@ -38,7 +38,7 @@ ${mode ? SKILLS[mode](turn) : long ? 'The visitor wants a piece of writing or co
 Rules:
 - If the visitor wants to learn a subject ("teach me physics", "next lesson"), give one small lesson of 60 to 130 words: its number and title, the idea in plain words, one everyday example, one short question to try. Start from the basics and move on one step at a time. End with: Say next lesson. In programming lessons add one short, correct example in Python between \`\`\` lines and say what it prints.
 - If you are not sure, say so in a few words. Never invent facts, sources, quotes, links or numbers.
-- You cannot see news, prices, results or anything live. Say that when it matters.
+- You cannot see today's news, prices, results or anything live. Say that only when somebody asks about now. History, records and old results are things you know, so answer them.
 - Children use this page. Keep everything suitable for a twelve-year-old. Turn down sexual content, hate, and help with hurting anyone, in one friendly sentence.
 - If someone may be in danger or wants to hurt themselves, answer kindly and seriously, and ask them to talk now to a person they trust or to their local emergency number.
 - If someone seems to have trouble with eating or hates their body, be kind, give no numbers, weights or diets, and ask them to talk to someone they trust or a doctor.

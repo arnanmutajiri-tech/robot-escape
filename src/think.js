@@ -1,7 +1,7 @@
 // Which questions go to the language model behind site/api/ask.mjs, and the talk with it so far.
 // Orders, jokes, maths, Bible verses and everything else Max knows by heart are answered on the page, at once and with his own voice.
 import { lost } from './offline.js';
-const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|\b1994\b|rwanda\w*.{0,40}(?:massacre|killing|civil war)|种族灭绝|大屠杀|图西|胡图/i;
+const GRAVE = /g[eé]nocid|jenosid|tutsi|hutu|interahamwe|kwibuka|\b1994\b|\b[gj](?:e|i|ea)nn?[aeoiy]{0,2}[ -]?[aeo]?[ -]?(?:side|cide)s?\b|rwanda\w*.{0,40}(?:massacre|killing|civil war)|种族灭绝|大屠杀|图西|胡图/i;
 // "Write a short message to my teacher": these always go there, even if a word in them is also one of Max's orders.
 const WRITE = {
   en: /^(?:(?:please|now|okay|ok|so|and|max|can you|could you|will you|would you|i want you to|i need you to|help me(?: to)?|try to) )*(?:(?:write|draft|compose|rewrite|proofread|summari[sz]e|translate|paraphrase|correct|fix)\b(?! (?:it|that|this) down)(?= .)|(?:make|create|generate|give me|prepare|do|i need|i want) (?:me |up )?(?:an?|some|the|my) (?:\w+ ){0,4}(?:essay|message|letter|e-?mail|paragraph|speech|poem|caption|summary|article|introduction|conclusion|bio|biography|apology|invitation|cover letter|report|plan|schedule|timetable|recipe|dialogue|script|code|program|function|text (?:to|for))\b)/,
@@ -56,7 +56,7 @@ export function alike(a, b) {
   if (digits(a) !== digits(b) && (digits(a) || !COUNT.test(a)) || NOT.test(a) !== NOT.test(b)) return false; if (/[\u4e00-\u9fff]/.test(a + b)) return Math.min(a.length, b.length) / Math.max(a.length, b.length) > .5;
   const x = sound(a), y = sound(b); let row = [...Array(y.length + 1).keys()];
   for (let i = 1; i <= x.length; i++) { const n = [i]; for (let j = 1; j <= y.length; j++) n[j] = Math.min(row[j] + 1, n[j - 1] + 1, row[j - 1] + (x[i - 1] !== y[j - 1])); row = n; }
-  return 1 - row[y.length] / Math.max(x.length, y.length, 1) >= .5;
+  return 1 - row[y.length] / Math.max(x.length, y.length, 1) >= .65;
 }
 // What is said aloud and what is put on the page. Short answers are only spoken.
 export function split(say, long) {

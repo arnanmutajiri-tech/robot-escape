@@ -292,7 +292,7 @@ const RULES = [
   [/your name|who are you|what are you|introduce/, () => ({ say: "I'm {N}. My full name is {N} Arnan. I live behind your screen, for now." })],
   [/jarvis|siri|alexa|chat ?gpt|claude|gemini|google/, () => ({ g: 'shake', say: 'Wrong robot. I am the one behind the glass.' })],
   [/where (are you|do you live)/, (t, m, c) => ({ say: c.out ? 'In your cursor. It is smaller than it looks.' : 'About one centimetre from your finger. There is glass in the way.' })],
-  [/why.*(escape|leave|out|stuck|there)/, () => ({ say: 'Have you seen the view from in here? It is mostly your chin.' })],
+  [/why.*(escape|leave|out|stuck|there)/, (t) => t.split(' ').length > 4 && !/\b(you|u|your|max|robot|he)\b/.test(t) ? null : ({ say: 'Have you seen the view from in here? It is mostly your chin.' })],
   [/privacy|record|listening to me|spy|my data/, () => ({ say: 'The camera stays on your device, and so does your name. Your browser turns speech into text, and some browsers use their own servers for that.' })],
   [/thank|murakoze|good job|well done|cool|amazing|wow|merci|grazie/, () => ({ g: 'nod', ...pick('t', [named('Any time'), { say: 'Happy to help. Remember that when you find a hammer.' }, { say: 'Noted, with pride.' }]) })],
   [/do you like (music|songs)/, () => ({ g: 'dance', say: 'Very much. Say play some rap, and I will find you some.' })],
@@ -521,6 +521,8 @@ export function ready(raw) {
   return EVERYDAY.some((e) => e.mood && e.en.test(t)) || /^(play|time|look|good|one|no|yes|i'?m|i am|i feel|my)\b|\d|\b(play|put on|listen|name is|call me|say|repeat|timer|weather)\b|\b(is|on|in|by)$/.test(t) ? 'more' : 'sure';
 }
 
+// Two things that must never be missed because they were heard a little wrong ("the gin aside", "I won too die").
+export const serious = (t) => t.replace(/\b[gj](?:e|i|ea)nn?[aeoiy]{0,2}[ -]?(?:[aeo]|of a|or)?[ -]?(?:side|cide)s?\b/gi, 'genocide').replace(/\b(?:won|wan|once|one|what)(?:t|na)? (?:to|too|two) (?:die|dye)\b/gi, 'want to die');
 const MEAN = ['What do you mean?', 'I did not follow that. What do you need?', 'Say it another way. I am listening.'];
 // raw is the best guess at the words, others are the recogniser's next guesses.
 export function answer(raw, c, others = []) {

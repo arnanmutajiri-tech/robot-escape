@@ -1,5 +1,5 @@
 // Listening, speaking, the camera and the flashlight.
-import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome, thought, visitor } from './mind.js';
+import { answer, ready, WAKE, NAME, spell, clock, language, tr, welcome, thought, visitor, serious } from './mind.js';
 import { think, split, alike } from './think.js';
 import { skills, argue, part, SIDES, WINNER } from './skills.js';
 import { sheet, el, initSheet } from './sheet.js';
@@ -252,9 +252,9 @@ export function initTalk(R) {
   const swap = () => { if (tape.on && SR && !plain && (!tape.can || (android && !tape.own))) { tape.stop(false); ear.on = true; } else if (ear.on && tape.own) { ear.stop(false); tape.on = true; } };
   setInterval(() => { if (ear.waits) ear.level(); ear.duck(); }, 80);
   function state() {
-    const s = R.speaking ? 'speaking' : ear.rec && ear.on ? (ear.awake() ? 'listening' : 'standby') : tape.busy || (tape.cut && !tape.live) ? 'thinking' : tape.live ? (tape.awake() ? 'listening' : 'standby') : ear.rec ? 'closing' : tape.on && tune.sounding ? 'song' : 'off';
+    const s = R.speaking ? 'speaking' : ear.rec && ear.on ? (ear.awake() ? 'listening' : 'standby') : tape.busy || (tape.cut && !tape.live) ? 'thinking' : tape.live ? (tape.awake() ? 'listening' : 'standby') : ear.rec ? 'closing' : tape.on && tune.sounding ? 'song' : tape.on && (!tune.on || tape.both) ? 'thinking' : 'off';
     chat.dataset.state = s; tune.volume(s === 'speaking' || s === 'listening' ? 8 : Date.now() < ear.dip ? 14 : ear.on && !phone ? Math.min(loud, loud === 100 ? 90 : 60) : loud); R.listening = s === 'listening';
-    sign.textContent = { speaking: 'Speaking', listening: 'Listening', thinking: 'One moment', standby: `Mic on. Say "${NAME}"`, closing: 'Closing the microphone', song: 'Tap Max to interrupt', off: 'Microphone off' }[s];
+    sign.textContent = { speaking: 'Speaking', listening: 'Listening', thinking: 'One moment', standby: `Mic on. Say "${NAME}"`, closing: 'Closing the microphone', song: 'Tap Speak to interrupt', off: 'Microphone off' }[s];
     const live = ear.on || tape.on, now = tape.on ? tape.awake() && !R.speaking : ear.on; voice.mode(ear.on || !!ear.rec || (tape.on && !R.speaking)); mic.setAttribute('aria-pressed', now); mic.querySelector('span').textContent = now ? 'Mic off' : 'Speak';
     pill.hidden = R.open || !(live || ear.armed || ear.slept); pill.classList.toggle('on', live);
     const [a, b] = live ? [`Mic on. Say "${NAME}"`, 'Turn off'] : [`Tap anywhere, then say "${NAME}"`, '']; if ($('#ear span').textContent !== a) { $('#ear span').textContent = a; $('#ear b').textContent = b; }
@@ -271,7 +271,7 @@ export function initTalk(R) {
     say(first ? 'Listening. Next time, just say my name.' : 'Listening.');
   });
   // One tap on him interrupts a song.
-  addEventListener('pointerup', (e) => { if (touch && R.open && tune.sounding && (tape.on || ear.on) && !e.target.closest?.('a,button,input,textarea,iframe,#chat,#sheet')) { if (ear.on) { ear.stop(false); } if (tape.can && !offline()) tape.start(); } });
+  addEventListener('pointerup', (e) => { if (touch && R.open && tune.sounding && (tape.on || ear.on) && !e.target.closest?.('a,button,input,textarea,iframe,#sheet')) { if (ear.on) { ear.stop(false); } if (tape.can && !offline()) tape.start(); } });
   pill.addEventListener('click', (e) => { e.stopPropagation(); ear.stop(); tape.stop(); });
   // Coming back: listen by itself if the browser remembers the permission. iPhones need one tap on each visit.
   async function resume() {
@@ -295,6 +295,7 @@ export function initTalk(R) {
   let missed = 0, misses = 0, doubt = ''; // doubt: what he thinks was meant, while he waits for a yes
   const YES = /^(?:yes|yeah|yep|yup|sure|correct|exactly|right|that'?s (?:it|right)|oui|ouais|exact|s[iì]|esatto|giusto|yego|ego|是|是的|对|对的)\b.{0,12}$|^(?:是|对)/i;
   async function reply(text, spoken, others, act, plainly) {
+    if (spoken) { text = serious(text); others = others?.map(serious); }
     heard.textContent = text; work.hidden = true;
     if (doubt && spoken !== undefined && !act) { const d = doubt; doubt = ''; if (YES.test(text.replace(/[^\p{L}\p{N}' ]/gu, '').trim())) { choices(); return reply(d, false); } }
     const about = () => ({ out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd, typed: !spoken, brain: !plainly && think.ready }), a = act ?? answer(text, about(), others); const n = ++busy; ear.held = false;
