@@ -97,7 +97,7 @@ export const voice = {
   // Opens the microphone for the ring. It also lets a returning visitor hear the first answer without a tap.
   async hear(brief) {
     if (stream || !navigator.mediaDevices?.getUserMedia) return;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: { ideal: 'all' }, noiseSuppression: true, autoGainControl: true } }); } catch { return; }
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: { ideal: 'all' }, noiseSuppression: true, autoGainControl: true } }); } catch (e) { return e?.name; }
     const c = graph(); await Promise.race([c.resume(), wait(400)]); if (brief || !stream) return;
     ears = c.createAnalyser(); ears.fftSize = 512; ebuf = new Float32Array(512); c.createMediaStreamSource(stream).connect(ears);
   },

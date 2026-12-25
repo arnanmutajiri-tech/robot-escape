@@ -61,6 +61,11 @@ export function caller(rate, on) {
 }
 
 let ready;
+// When the microphone was last open. An iPhone asks for permission again when a page opens it by itself after a minute
+// without it (after a tap: ten minutes), unless the visitor has set this site to Allow. So then a tap comes first.
+let closed = 0, always = !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (!always) navigator.permissions?.query({ name: 'microphone' }).then((p) => { if (!closed && p.state === 'granted') always = true; }).catch(() => {}); // asked before the first use: later it says granted for this visit alone
+export const wouldAsk = () => !always && closed > 0 && Date.now() - closed > 50000;
 // Listens until signal ends it. Throws when there is no microphone, or when an iPhone hands over nothing.
 export async function listen(ctx, signal, on, kind = finder) {
   const end = new Promise((y) => signal.addEventListener('abort', y, { once: true }));
@@ -74,7 +79,7 @@ export async function listen(ctx, signal, on, kind = finder) {
     src.connect(low); low.connect(node); node.connect(ctx.destination); // it plays nothing; some browsers only run what is connected
     if (!await Promise.race([first, end, new Promise((r) => setTimeout(r, 2500))]) && !signal.aborted) throw new Error('silent');
     await Promise.race([end, new Promise((_, n) => { stream.getAudioTracks()[0].onended = () => n(new Error('ended')); })]);
-  } finally { stream.getTracks().forEach((t) => t.stop()); if (node) { node.port.onmessage = null; node.port.postMessage(0); src.disconnect(); low.disconnect(); node.disconnect(); } }
+  } finally { closed = Date.now(); stream.getTracks().forEach((t) => t.stop()); if (node) { node.port.onmessage = null; node.port.postMessage(0); src.disconnect(); low.disconnect(); node.disconnect(); } }
 }
 // Without sound it only wakes the server, so the first sentence does not have to.
 export async function hear(sound, lang, talk) {

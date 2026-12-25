@@ -48,6 +48,7 @@ footer{right:var(--pad);bottom:calc(var(--pad)*.55 + env(safe-area-inset-bottom)
 #chat [hidden]{display:none}
 #said{font-size:clamp(25px,2.7vw,42px);line-height:1.14;font-weight:750;font-stretch:112%;min-height:2.3em;text-shadow:0 2px 22px #000;overflow-wrap:break-word}
 #heard{text-shadow:0 1px 10px #000;color:var(--dim);font-size:16px;min-height:1.5em;margin-bottom:8px}#heard:not(:empty):before{content:"You: "}
+#allow{margin:10px 0 0;font-size:17px;line-height:1.4;color:var(--gold);text-shadow:0 1px 10px #000;max-width:34em}
 #work{display:inline-block;margin-top:8px;color:var(--gold)}
 #chips{display:flex;flex-wrap:wrap;gap:8px}
 #chips button,.row button{background:#0b0e15cc;border:1px solid #ffffff38;border-radius:3px;padding:10px 14px;font-size:15px;cursor:pointer}
