@@ -77,7 +77,7 @@ export async function listen(ctx, signal, on, kind = finder) {
   } finally { stream.getTracks().forEach((t) => t.stop()); if (node) { node.port.onmessage = null; node.port.postMessage(0); src.disconnect(); low.disconnect(); node.disconnect(); } }
 }
 // Without sound it only wakes the server, so the first sentence does not have to.
-export async function hear(sound, lang) {
-  const r = await fetch(`api/hear?lang=${lang}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: sound, signal: AbortSignal.timeout?.(12000) });
+export async function hear(sound, lang, talk) {
+  const r = await fetch(`api/hear?lang=${lang}${talk ? '&talk=1' : ''}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: sound, signal: AbortSignal.timeout?.(12000) });
   if (!r.ok) throw r.status; return sound ? (await r.json()).text : '';
 }

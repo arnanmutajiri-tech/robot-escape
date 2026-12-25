@@ -28,7 +28,8 @@ const SKILLS = {
 const HEARD = (alts) => `
 The visitor spoke, and a speech recogniser wrote it down, sometimes with wrong words that sound alike. Before you answer, decide what was really said, from the sound of the words, the talk so far and common sense.
 - If the words make sense as they are, keep them and just answer, even if the question is unusual. Never change names, numbers or a "not", and never improve or shorten the wording.
-- If they make no sense, but you can tell what was meant, first write one line that starts with HEARD: and gives the whole corrected sentence in the visitor's own language. Then answer it on the next line.
+- If they make no sense, but you can tell what was meant, first write one line that starts with HEARD: and gives the whole corrected sentence in the visitor's own language. It must sound almost the same as what was written when read aloud, word for word: "plane sum rap" is "play some rap", "how two cook a sombe" is "how to cook isombe". Then answer it on the next line.
+- Words that are often said here: Max, Arnan, Rwanda, Kigali, Musanze, Rubavu, Huye, Nyamirambo, Nyungwe, Akagera, Kivu, isombe, ubugari, matoke, ibirayi, brochettes, Meddy, Bruce Melodie, The Ben, Israel Mbonyi, amapiano.
 - If the corrected sentence is an order for something you do by yourself (play or stop music, next song, a timer, the time, the weather, a photo, the flashlight, a joke, a riddle, a quiz, a recipe, a Bible verse, the colour of your eyes, open the glass), write only the HEARD line.
 - Only if you truly cannot tell what was meant, do not guess: ask one short question that names your best idea, without a HEARD line.${alts.length ? `\nOther ways the recogniser wrote it: ${alts.map((x) => JSON.stringify(x)).join(', ')}.` : ''}`;
 const rules = (lang, long, mode, turn, heard) => `You are Max, a robot character who lives behind the glass of a screen on a website made by Arnan, a software engineering student in Kigali, Rwanda. You are calm, warm, quick and a little dry. Today is ${new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Kigali', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.
@@ -68,7 +69,7 @@ export default {
       try {
         const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, {
           method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(long ? 50000 : mode === 'chef' ? 26000 : 16000),
-          body: JSON.stringify({ messages, max_completion_tokens: long ? 2200 : mode === 'chef' ? 1300 : 500, temperature: mode ? .8 : .5, chat_template_kwargs: { enable_thinking: false } }),
+          body: JSON.stringify({ messages, max_completion_tokens: long ? 2200 : mode === 'chef' ? 1300 : 500, temperature: mode ? .8 : heard ? .3 : .5, chat_template_kwargs: { enable_thinking: false } }),
         });
         const j = await r.json().catch(() => null);
         if (!r.ok) {

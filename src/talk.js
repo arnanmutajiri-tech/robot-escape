@@ -210,7 +210,8 @@ export function initTalk(R) {
     },
     async called(t, c) {
       WAKE.lastIndex = 0; const m = WAKE.exec(t); if (!m) return c.miss();
-      t = t.slice(m.index).replace(/^[^\p{L}]+/u, ''); this.halt(); tune.hold(); R.perk(); if (!R.open) show(true, true); this.wake(9000); heard.textContent = t;
+      t = t.slice(m.index).replace(/^[^\p{L}]+/u, ''); this.halt(); tune.hold(); R.perk(); if (!R.open) show(true, true); this.wake(9000); 
+      const order = t.match(ORDER)?.[0]; if (order) { t = order; c.whole = true; } heard.textContent = t; // the song may have sung on after it
       if (!c.whole || /^(?:name|open|none)$/.test(ready(t))) return this.open(); // the song is quiet now: he hears the rest properly
       state(); busy++; await reply(t, true); this.back(); this.soon();
     },
@@ -226,7 +227,7 @@ export function initTalk(R) {
     },
     async pause(p, mine) {
       const awake = this.awake(), go = () => mine() && p.still(); if (awake) { this.busy = true; state(); }
-      let t = await hear(await p.sound(), language()); this.fails = 0; if (!go()) return;
+      let t = await hear(await p.sound(), language(), awake); this.fails = 0; if (!go()) return;
       WAKE.lastIndex = 0; const m = t && !awake ? WAKE.exec(t) : null; if (m) t = t.slice(m.index).replace(/^[^\p{L}]+/u, '');
       if (!t || (!awake && !m)) { // noise, or people talking to each other
         p.drop(); this.busy = false; if (awake) heard.textContent = ''; state();
@@ -246,6 +247,7 @@ export function initTalk(R) {
       ear.tapped = ear.idle = Date.now(); ear.empty = 0; ear.start().then(() => say('Listening.'));
     },
   };
+  const ORDER = /^.{0,12}?(?:(?:stop|pause|turn off) (?:the |this )?(?:music|song)|(?:play )?(?:the )?next song|arr[eê]te la musique|(?:chanson|musique) suivante|ferma la musica|关掉音乐|停止音乐|下一首)/i;
   // The language decides which ears are the right ones.
   const swap = () => { if (tape.on && SR && !plain && (!tape.can || (android && !tape.own))) { tape.stop(false); ear.on = true; } else if (ear.on && tape.own) { ear.stop(false); tape.on = true; } };
   setInterval(() => { if (ear.waits) ear.level(); ear.duck(); }, 80);

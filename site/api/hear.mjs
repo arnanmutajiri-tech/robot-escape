@@ -2,6 +2,9 @@
 // Whisper on Cloudflare Workers AI, on the same free plan and settings as ask.mjs: about 47 neurons for a minute of sound.
 // The recording is passed on, never stored and never logged.
 const MODEL = '@cf/openai/whisper-large-v3-turbo', LANGS = ['en', 'fr', 'it', 'zh'], MOST = 700_000; // 20 seconds at 16 kHz
+// Names from here that Whisper spells better once it has seen them. Only while somebody talks with Max: over a song or
+// in a noisy room it could take one of them from the list instead of from the sound.
+const WORDS = 'Max, Kigali, Musanze, Rubavu, Nyamirambo, Nyungwe, isombe, ubugari, Meddy, Bruce Melodie, Israel Mbonyi.';
 const send = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const seen = new Map(); let rest = 0;
 const ours = (req, url) => {
@@ -32,7 +35,7 @@ export default {
     if (!trial && greedy(req)) return send(429, { error: 'slow' });
     try {
       // Usually an answer takes half a second. When it takes longer, a second try overtakes the first.
-      const body = JSON.stringify({ audio: Buffer.from(sound).toString('base64'), language: lang, vad_filter: true });
+      const body = JSON.stringify({ audio: Buffer.from(sound).toString('base64'), language: lang, vad_filter: true, ...(url.searchParams.has('talk') && { initial_prompt: WORDS }) });
       const ask = () => fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${MODEL}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000), body });
       const first = ask(), slow = await Promise.race([first.then(() => false, () => true), new Promise((y) => setTimeout(y, 900, true))]), r = slow ? await Promise.any([first, ask()]) : await first;
       const j = await r.json().catch(() => null);
