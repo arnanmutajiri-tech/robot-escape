@@ -15,6 +15,9 @@
       "maxDuration": 60,
       "includeFiles": "api/_voice/**",
       "excludeFiles": "{voice/**,img/**,js/**,fonts/**,media/**,node_modules/**,site/voice/**,site/img/**,site/js/**,site/fonts/**,site/media/**,site/node_modules/**}"
+    },
+    "api/hear.mjs": {
+      "includeFiles": "t/**"
     }
   },
   "crons": [

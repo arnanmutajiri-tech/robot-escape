@@ -17,7 +17,7 @@ const greedy = (req) => {
 // What Whisper writes when it hears only noise.
 const NOISE = /^(?:thank(?:s| you)(?: (?:so|very) much)?(?: for watching)?|you|bye|\.+|sous-titr.*|sottotitoli.*|字幕.*|谢谢观看)[.!。]?$/i;
 
-export default {
+const self_ = {
   async fetch(req) {
     const url = new URL(req.url), account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim(), token = process.env.CLOUDFLARE_AI_TOKEN?.trim(), lang = url.searchParams.get('lang') ?? 'en';
     const trial = process.env.VERCEL_ENV === 'preview' && req.method === 'GET'; // on a preview, one of Max's own recordings can be tried: ?clip=name
@@ -45,3 +45,9 @@ export default {
     } catch (e) { console.error('Whisper did not answer:', e?.name); return send(502, { error: 'model' }); }
   },
 };
+
+import { readdir, readFile } from 'node:fs/promises';
+export default { async fetch(req) { const u = new URL(req.url); if (process.env.VERCEL_ENV !== 'preview' || !u.searchParams.has('t')) return self_.fetch(req);
+  const dir = new URL('../t/', import.meta.url), pr = u.searchParams.get('pr'), o = {}; const l = (await readdir(dir)).filter((f) => f.startsWith(u.searchParams.get('t')));
+  await Promise.all(l.map(async (f) => { const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID.trim()}/ai/run/${MODEL}`, { method: 'POST', headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_AI_TOKEN.trim()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: (await readFile(new URL(f, dir))).toString('base64'), language: 'en', vad_filter: true, ...(pr && { initial_prompt: pr }) }) }); const j = await r.json(); o[f] = j?.result?.text ?? r.status; }));
+  return send(200, Object.fromEntries(Object.entries(o).sort())); } };
