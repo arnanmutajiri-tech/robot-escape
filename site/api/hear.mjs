@@ -9,10 +9,10 @@ const ours = (req, url) => {
   const site = req.headers.get('sec-fetch-site'); if (site) return site === 'same-origin';
   try { return new URL(req.headers.get('origin') ?? req.headers.get('referer')).host === url.host; } catch { return false; }
 };
-// At most 12 recordings a minute and 100 a day for one visitor.
+// At most 30 recordings a minute and 250 a day for one visitor.
 const greedy = (req) => {
   const who = req.headers.get('x-real-ip') ?? '', now = Date.now(), l = (seen.get(who) ?? []).filter((t) => now - t < 864e5);
-  if (seen.size > 5000) seen.clear(); l.push(now); seen.set(who, l); return l.length > 100 || l.filter((t) => now - t < 60000).length > 12;
+  if (seen.size > 5000) seen.clear(); l.push(now); seen.set(who, l); return l.length > 250 || l.filter((t) => now - t < 60000).length > 30;
 };
 // What Whisper writes when it hears only noise.
 const NOISE = /^(?:thank(?:s| you)(?: (?:so|very) much)?(?: for watching)?|you|bye|\.+|sous-titr.*|sottotitoli.*|字幕.*|谢谢观看)[.!。]?$/i;
@@ -23,6 +23,7 @@ export default {
     const trial = process.env.VERCEL_ENV === 'preview' && req.method === 'GET'; // on a preview, one of Max's own recordings can be tried: ?clip=name
     if (req.method !== 'POST' && !trial) return send(405, { error: 'method' });
     if (!ours(req, url)) return send(403, { error: 'origin' });
+    if (req.method === 'POST' && req.headers.get('content-length') === '0') return new Response(null, { status: 204 }); // only woken up
     if (!token || !/^[0-9a-f]{32}$/i.test(account ?? '')) return send(503, { error: 'off' });
     if (!LANGS.includes(lang) || +(req.headers.get('content-length') ?? 0) > MOST) return send(400, { error: 'sound' });
     let sound; if (trial) { const c = url.searchParams.get('clip') ?? ''; if (!/^[\w-]+$/.test(c)) return send(400, { error: 'sound' }); sound = await (await fetch(`https://robot-escape.vercel.app/voice/${c}.mp3`)).arrayBuffer(); } else sound = await req.arrayBuffer();

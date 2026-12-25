@@ -93,6 +93,7 @@ export const voice = {
   get track() { const t = ears && stream?.getAudioTracks()[0]; return t?.readyState === 'live' && t.getSettings?.().echoCancellation ? t : null; },
   unlock() { graph().resume?.(); loudly(); },
   context: () => graph(),
+  loudly,
   // Opens the microphone for the ring. It also lets a returning visitor hear the first answer without a tap.
   async hear(brief) {
     if (stream || !navigator.mediaDevices?.getUserMedia) return;

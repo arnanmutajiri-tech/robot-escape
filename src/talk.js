@@ -11,7 +11,7 @@ import { PACKS } from './lang.js';
 import { ROUGH, BARE } from './name.js';
 import { voice } from './voice.js';
 import { offline } from './offline.js';
-import { canTape, record, hear } from './tape.js';
+import { canTape, listen, hear } from './tape.js';
 import { sound, beat } from './sound.js';
 import { player, find, label, lookup, styleOf } from './music.js';
 const $ = (q) => document.querySelector(q);
@@ -60,7 +60,7 @@ export function initTalk(R) {
     const show = (f) => { if (id !== saying) return; const n = f >= 1 ? words.length : ends.findIndex((e) => e > f * c) + 1; if (n <= shown) return; said.textContent = words.slice(0, n).join(' '); sheet.line(said.textContent); while (shown < n) R.word(words[shown], shown++, words.length); };
     return voice.say(text, { v, own, pitch, muted: muted || quiet, show, live: () => id === saying }).then(() => {
       if (id !== saying) return false;
-      show(1); R.speaking = false; ear.after(); state(); tape.soon(); return true;
+      show(1); R.speaking = false; swap(); if (tape.on) tape.after(); else ear.after(); state(); return true;
     });
   }
   R.loud = () => voice.level(); R.mic = () => voice.mic();
@@ -171,64 +171,88 @@ export function initTalk(R) {
     level() { const v = voice.mic(); if (!v) return; this.floor = Math.min(v, this.floor * 1.03 + .0004); if (v > Math.max(.1, this.floor * 3)) this.loudAt = Date.now(); },
     fire([raw, others]) { clearTimeout(this.act); this.good = null; this.waits = false; this.queued = null; this.rounds = 0; this.carry = ''; this.perked = false; reply(raw, true, others); },
   };
-  // The other pair of ears (tape.js): one question at a time, then again after each answer, until nobody speaks for a while.
-  // plain is true once this browser has shown that it cannot turn speech into text itself.
+  // The other pair of ears (tape.js): on iPhones, and once a browser has shown that it cannot turn speech into text
+  // itself (plain). Open during the conversation; after that it waits for the name, like the first pair.
   let plain = !SR;
   const tape = {
-    on: false, live: false, busy: false, cut: null,
-    get can() { return canTape && language() !== 'rw'; }, // the free speech model does not know Kinyarwanda
-    start() { this.on = true; state(); voice.unlock(); said.textContent = ''; this.listen(); },
+    on: false, live: false, busy: false, cut: null, until: 0, idle: 0, wasted: 0, dead: 0, fails: 0,
+    get can() { return canTape && language() !== 'rw' && Date.now() > this.dead; }, // the free speech model does not know Kinyarwanda
+    get own() { return this.can && (plain || apple) && !offline(); },
+    awake() { return Date.now() < this.until; },
+    wake(ms = 12000) { this.until = Date.now() + ms; this.idle = Date.now(); this.wasted = 0; clearTimeout(this.doze); this.doze = setTimeout(() => state(), ms + 30); },
+    start(awake = true) { this.halt(); this.on = true; ear.armed = ear.slept = false; keep(true); this.wasted = 0; this.idle = Date.now(); if (awake) this.wake(15000); voice.unlock(); state(); hear(null, language()).catch(() => {}); this.open(); },
     halt() { clearTimeout(this.next); this.cut?.abort(); this.cut = null; this.live = this.busy = false; },
-    stop() { if (!this.on) return; this.on = false; this.halt(); state(); },
-    // After an answer, unless he goes straight on with another line.
-    soon() { clearTimeout(this.next); if (this.on) this.next = setTimeout(() => { if (!this.on || this.cut || R.speaking || ear.held) return; playing() || !R.open || document.hidden ? this.stop() : this.listen(); }, 350); },
-    async listen() {
+    stop(forget = true) { if (!this.on) return; this.on = false; this.until = 0; this.halt(); if (forget) keep(false); state(); },
+    after() { if (!this.on) return; if (!ear.sleepy) this.wake(); ear.sleepy = false; this.soon(); },
+    soon() { clearTimeout(this.next); this.next = setTimeout(() => { if (this.on && !this.cut && !R.speaking && !ear.held && !playing() && !document.hidden) this.open(); }, 120); }, // he may go straight on with another line
+    async open() {
       const cut = this.cut = new AbortController(), mine = () => this.cut === cut;
       try {
-        const sound = await record(voice.context(), cut.signal, () => { if (mine()) { this.live = true; R.perk(); state(); } }); if (!mine()) return;
-        this.live = false; if (!sound) return this.stop();
-        this.busy = true; state(); const text = await hear(sound, language()); if (!mine()) return;
-        this.cut = null; this.busy = false; state(); if (!text) return this.soon();
-        busy++; await reply(text, true); this.soon();
-      } catch (e) {
-        if (!mine()) return; this.stop();
-        say(e?.name === 'NotAllowedError' ? 'I need the microphone to hear you. You can also type.' : offline() ? NO_EARS : 'I cannot hear anything here. Type to me instead.');
+        await listen(voice.context(), cut.signal, {
+          open: () => { if (mine()) { this.live = true; state(); } },
+          voice: () => { if (!mine()) return; this.busy = false; if (this.awake()) { if (!heard.textContent.endsWith('…')) heard.textContent = '…'; this.until = Math.max(this.until, Date.now() + 12000); R.perk(); } state(); },
+          pause: (p) => { if (mine()) this.pause(p, mine).catch((e) => mine() && this.lost(e)); },
+        });
+      } catch (e) { if (mine()) this.lost(e); }
+    },
+    async pause(p, mine) {
+      const awake = this.awake(), go = () => mine() && p.still(); if (awake) { this.busy = true; state(); }
+      let t = await hear(await p.sound(), language()); this.fails = 0; if (!go()) return;
+      WAKE.lastIndex = 0; const m = t && !awake ? WAKE.exec(t) : null; if (m) t = t.slice(m.index).replace(/^[^\p{L}]+/u, '');
+      if (!t || (!awake && !m)) { // noise, or people talking to each other
+        p.drop(); this.busy = false; if (awake) heard.textContent = ''; state();
+        if (!awake && (++this.wasted > 12 || Date.now() - this.idle > 180000)) { this.stop(false); arm(); } return;
       }
+      if (m) { this.wake(); R.perk(); if (!R.open) show(true, true); }
+      heard.textContent = t; const need = { open: 2600, name: 1500, more: 1000, none: 1100 }[ready(t)] ?? 0; // how long it must have been quiet before this is the whole sentence
+      while (go() && p.silence() < need) await wait(40); if (!go()) return;
+      this.halt(); state(); busy++; await reply(t, true); this.soon();
+    },
+    // No microphone, or no answer from the speech model: the phone's own ears instead, if it has any.
+    lost(e) {
+      const no = e?.name === 'NotAllowedError'; this.halt(); if (!no && typeof e === 'number' && ++this.fails < 2) return this.soon();
+      this.stop(no); if (no) return say('I need the microphone to hear you. You can also type.');
+      if (offline()) return say(NO_EARS);
+      this.dead = Date.now() + 6e5; this.fails = 0; if (!SR || plain) return say('I cannot hear anything here. Type to me instead.');
+      ear.tapped = ear.idle = Date.now(); ear.empty = 0; ear.start().then(() => say('Listening.'));
     },
   };
+  // The language decides which ears are the right ones.
+  const swap = () => { if (tape.on && !tape.can && SR && !plain) { tape.stop(false); ear.on = true; } else if (ear.on && tape.own) { ear.stop(false); tape.on = true; } };
   setInterval(() => { if (ear.waits) ear.level(); ear.duck(); }, 80);
   function state() {
-    const s = R.speaking ? 'speaking' : ear.rec && ear.on ? (ear.awake() ? 'listening' : 'standby') : tape.live ? 'listening' : tape.busy ? 'thinking' : ear.rec ? 'closing' : 'off';
+    const s = R.speaking ? 'speaking' : ear.rec && ear.on ? (ear.awake() ? 'listening' : 'standby') : tape.busy || (tape.cut && !tape.live) ? 'thinking' : tape.live ? (tape.awake() ? 'listening' : 'standby') : ear.rec ? 'closing' : 'off';
     chat.dataset.state = s; tune.volume(s === 'speaking' || s === 'listening' ? 8 : Date.now() < ear.dip ? 14 : ear.on && !phone ? Math.min(loud, loud === 100 ? 90 : 60) : loud); R.listening = s === 'listening';
     sign.textContent = { speaking: 'Speaking', listening: 'Listening', thinking: 'One moment', standby: `Mic on. Say "${NAME}"`, closing: 'Closing the microphone', off: 'Microphone off' }[s];
-    const live = ear.on || tape.on; voice.mode(live || !!ear.rec); mic.setAttribute('aria-pressed', live); mic.querySelector('span').textContent = live ? 'Mic off' : 'Speak';
-    pill.hidden = R.open || !(ear.on || ear.armed || ear.slept); pill.classList.toggle('on', ear.on);
-    const [a, b] = ear.on ? [`Mic on. Say "${NAME}"`, 'Turn off'] : [`Tap anywhere, then say "${NAME}"`, '']; if ($('#ear span').textContent !== a) { $('#ear span').textContent = a; $('#ear b').textContent = b; }
+    const live = ear.on || tape.on, now = tape.on ? tape.awake() && !R.speaking : ear.on; voice.mode(ear.on || !!ear.rec || (tape.on && !R.speaking)); mic.setAttribute('aria-pressed', now); mic.querySelector('span').textContent = now ? 'Mic off' : 'Speak';
+    pill.hidden = R.open || !(live || ear.armed || ear.slept); pill.classList.toggle('on', live);
+    const [a, b] = live ? [`Mic on. Say "${NAME}"`, 'Turn off'] : [`Tap anywhere, then say "${NAME}"`, '']; if ($('#ear span').textContent !== a) { $('#ear span').textContent = a; $('#ear b').textContent = b; }
   }
   mic.addEventListener('click', async () => {
     if (ear.on) { saying++; voice.stop(); R.speaking = false; return ear.stop(); }
-    if (tape.on) return tape.stop();
+    if (tape.on && tape.awake() && !R.speaking) return tape.stop();
     if (plain && !SR && !tape.can) return say('This browser cannot turn speech into text. Type to me instead.');
-    if (plain && tape.can) { if (offline()) return say(NO_EARS); heard.textContent = ''; saying++; voice.stop(); R.speaking = false; return tape.start(); }
+    if (tape.own) { heard.textContent = ''; busy++; saying++; voice.stop(); R.speaking = false; return tape.start(); } // he stops talking and listens
+    if (plain) return say(offline() ? NO_EARS : 'I cannot hear anything here. Type to me instead.');
     if (offline() && !(local && language() === 'en')) return say(NO_EARS);
     if (ear.rec) return;
     ear.tapped = ear.idle = Date.now(); ear.empty = 0; heard.textContent = ''; const first = !kept(); await ear.start();
     say(first ? 'Listening. Next time, just say my name.' : 'Listening.');
   });
-  pill.addEventListener('click', (e) => { e.stopPropagation(); if (ear.on) ear.stop(); });
+  pill.addEventListener('click', (e) => { e.stopPropagation(); ear.stop(); tape.stop(); });
   // Coming back: listen by itself if the browser remembers the permission. iPhones need one tap on each visit.
   async function resume() {
-    if (!SR || !kept()) return;
+    if (!(SR || tape.can) || !kept()) return;
     let p = ''; try { p = (await navigator.permissions.query({ name: 'microphone' })).state; } catch { /* cannot ask */ }
     if (p === 'denied') return keep(false);
-    if (p === 'granted' && !apple) { await voice.hear(android); await ear.start(); if (android) voice.deaf(); ear.idle = Date.now(); return ear.open(); }
+    if (p === 'granted' && !apple && !plain) { await voice.hear(android); await ear.start(); if (android) voice.deaf(); ear.idle = Date.now(); return ear.open(); }
     arm();
   }
   function arm() {
     ear.armed = true; state();
     addEventListener('pointerup', function go(e) {
       if (!ear.armed || e.target.closest?.('#mic,#ear b')) return removeEventListener('pointerup', go);
-      removeEventListener('pointerup', go); ear.tapped = ear.idle = Date.now(); voice.unlock(); ear.start().then(() => { if (!R.open && !R.speaking) voice.hush(() => ear.open()); });
+      removeEventListener('pointerup', go); ear.tapped = ear.idle = Date.now(); voice.unlock(); if (tape.own) return tape.start(false); ear.start().then(() => { if (!R.open && !R.speaking) voice.hush(() => ear.open()); });
     });
   }
 
@@ -239,19 +263,19 @@ export function initTalk(R) {
     heard.textContent = text; work.hidden = true;
     const a = act ?? answer(text, { out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd, typed: !spoken, brain: !plainly && think.ready }, others); const n = ++busy; ear.held = false;
     if (!a) return;
-    if (a.miss) { misses = Date.now() - missed < 30000 ? misses + 1 : 1; missed = Date.now(); if (spoken && misses > 2) { ear.until = 0; return state(); } } // probably not talking to us
+    if (a.miss) { misses = Date.now() - missed < 30000 ? misses + 1 : 1; missed = Date.now(); if (spoken && misses > 2) { ear.until = tape.until = 0; return state(); } } // probably not talking to us
     if (a.lang) { voice.tongue(a.lang); ear.ear = 0; voice.unlock(); voice.load(); tongues(); }
     if (text) topic(a); if (a.g) R.gesture(a.g);
     if (a.link) work.hidden = false;
     beat.stop();
     const blank = plainly && a.miss && offline();
     let line = blank ? WAITS : a.say, v = blank ? undefined : a.v, then, quiet = false;
-    const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); Array.isArray(s) ? tune.found(s) : tune.start(s); };
+    const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); tape.halt(); Array.isArray(s) ? tune.found(s) : tune.start(s); };
     $('#find').hidden = true; $('#find').classList.remove('big'); links(); page(); choices();
     switch (a.do) {
       case 'play': { if (offline()) { line = NO_MUSIC; break; } begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; if (phone && a.where !== 'youtube') spotify(a.style ? `${a.style} music` : 'top hits'); break; }
       case 'next': if (playing()) { tune.next(); line = 'Next one.'; quiet = apple; ear.sleepy = true; } else line = 'Next what? Ask me to play something first.'; break;
-      case 'music-off': line = playing() ? 'Music off.' : 'Quiet it is.'; if (careful && kept() && playing()) ear.on = true; tune.stop(); break;
+      case 'music-off': line = playing() ? 'Music off.' : 'Quiet it is.'; if (careful && kept() && playing()) tape.own ? tape.on = true : ear.on = true; tune.stop(); break;
       case 'search': {
         if (offline()) { line = NO_MUSIC; break; }
         // Phones hand a named song to the Spotify app (one tap, a web page may not open an app by itself). Computers play it in the page.
@@ -332,7 +356,7 @@ export function initTalk(R) {
       case 'deaf': ear.stop(); tape.stop(); break;
       case 'escape': ear.sleepy = true; then = () => { release(); show(false); R.escape(); }; break;
       case 'lock': then = () => R.lock(); break;
-      case 'sound-on': case 'sound-off': if (sound.on !== (a.do === 'sound-on')) $('#sound').click(); break;
+      case 'sound-on': case 'sound-off': sound.set(a.do === 'sound-on'); break;
       case 'bye': ear.sleepy = true; break;
     }
     if (tune.on && tune.cold() && /play|next|search/.test(a.do) && $('#yt').hidden) { line = 'Click once, and it plays.'; v = null; }
@@ -457,14 +481,14 @@ export function initTalk(R) {
   function show(v, silent) {
     if (R.open === v) return; R.open = v; document.documentElement.classList.toggle('talking', v); chat.inert = !v; open.setAttribute('aria-expanded', v); if (touch) open.textContent = v ? 'Close' : 'Talk to Max';
     if (v) { voice.load(); R.stage(); $('#find').hidden = true; heard.textContent = ''; work.hidden = true; said.textContent = ''; state(); if (!silent) { try { voice.unlock(); } catch { /* no audio */ } greet(); if (!touch) box.focus({ preventScroll: true }); } }
-    else { sheet.close(); busy++; tape.stop(); tune.stop(); beat.stop(); saying++; voice.stop(); R.speaking = false; ear.until = 0; ear.perked = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); if (ear.on) careful ? voice.hush(() => ear.open()) : ear.open(); state(); }
+    else { sheet.close(); busy++; tape.halt(); tape.until = 0; tune.stop(); beat.stop(); saying++; voice.stop(); R.speaking = false; ear.until = 0; ear.perked = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); if (tape.on) tape.soon(); else if (ear.on) careful ? voice.hush(() => ear.open()) : ear.open(); state(); }
   }
   open.addEventListener('click', () => show(!R.open)); $('#shut').addEventListener('click', () => show(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && R.open) show(false); });
   mute.addEventListener('click', () => { muted = !muted; if (muted) voice.quiet(); mute.setAttribute('aria-pressed', muted); mute.textContent = muted ? 'Unmute' : 'Mute'; });
   if (!SR && !canTape) mic.hidden = true;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { ear.pause(); tape.stop(); voice.deaf(); beat.stop(); if (kind !== 'torch') release(); } else if (ear.on) { if (!touch) voice.hear(); careful ? arm() : ear.open(); } state(); }); addEventListener('pagehide', release);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ear.pause(); tape.halt(); voice.deaf(); beat.stop(); if (kind !== 'torch') release(); } else if (tape.on) { if (apple) { tape.stop(false); arm(); } else tape.soon(); } else if (ear.on) { if (!touch) voice.hear(); careful ? arm() : ear.open(); } state(); }); addEventListener('pagehide', release);
   setInterval(() => { const l = timerEnd ? Math.max(0, Math.round((timerEnd - Date.now()) / 1000)) : 0; $('#left').textContent = l ? `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` : ''; }, 500);
-  $('#next').addEventListener('click', () => tune.next()); $('#hold').addEventListener('click', () => { tune.stop(); if (careful && kept()) { ear.on = true; say('Music off.'); } state(); });
+  $('#next').addEventListener('click', () => tune.next()); $('#hold').addEventListener('click', () => { tune.stop(); if (careful && kept() || tape.on) { tape.own ? tape.on = true : ear.on = true; say('Music off.'); } state(); });
   R.close = () => show(false); state(); resume();
 }

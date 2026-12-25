@@ -117,7 +117,7 @@ async function start() {
   }
 
   /* ---------- size ---------- */
-  let W, H, asp, dpr = Math.min(devicePixelRatio || 1, fine ? 1.75 : 2), builtFor = 0;
+  let W, H, asp, dpr = Math.min(devicePixelRatio || 1, 1.75), builtFor = 0;
   function size() {
     const w = innerWidth, h = canvas.clientHeight || innerHeight; if (w === W && h === H && gl.getPixelRatio() === dpr) return; // the address bar of a phone comes and goes
     W = w; H = h; asp = W / H; fogU.uAsp.value = asp; cam.aspect = asp; cam.updateProjectionMatrix();
@@ -130,7 +130,7 @@ async function start() {
   const lenis = calm ? null : new Lenis({ lerp: .11 });
   const goTo = (vh, d = 1.6) => { const y = vh * innerHeight; lenis ? lenis.scrollTo(y, { duration: d, force: true }) : scrollTo(0, y); };
   const ptr = { x: 0, y: .1, at: -9, down: false }, cur = { x: 0, y: 0 };
-  let now = 0, awake = -1, held0 = false, hold = 0, knock = -9, knocked = 0, out = false, shake = 0, lastCharge = 0, freed = 0;
+  let now = 0, awake = -1, held0 = false, hold = 0, knock = -9, knocked = 0, out = false, shake = 0, lastCharge = 0, freed = 0, reached = false;
   const seen = (e) => { ptr.x = (e.clientX / W - .5) * asp; ptr.y = .5 - e.clientY / H; ptr.at = now; ptr.cx = e.clientX; ptr.cy = e.clientY; };
   addEventListener('pointermove', seen, { passive: true });
   addEventListener('pointerdown', (e) => { seen(e); if (e.target.closest('a,button')) return; const u = scrollY / innerHeight; if (u > .95 && u < 2.75) tap(); }, { passive: true });
@@ -142,7 +142,9 @@ async function start() {
   palm.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) grab(true); } });
   palm.addEventListener('keyup', () => grab(false));
   palm.addEventListener('contextmenu', (e) => e.preventDefault());
-  $('#sound').addEventListener('click', (e) => { const v = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', v); e.currentTarget.textContent = v ? 'Sound on' : 'Sound off'; });
+  // Sound is there for everybody, from the first tap, click or key on. Then he wakes up once more, to be heard.
+  let heardWake = false;
+  for (const n of ['pointerup', 'click', 'keydown']) addEventListener(n, (e) => { sound.start(); voice.loudly(); if (heardWake || (n === 'keydown' && /^(Tab|Shift|Control|Alt|Meta|Escape)$/.test(e.key))) return; heardWake = true; if (!out && scrollY < innerHeight * .8) { sound.wake(); blink = now + .9; R.pop = Math.max(R.pop, .4); } }, true);
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); goTo(+b.dataset.go, 2); }));
   addEventListener('keydown', (e) => { if ((e.key === 'f' || e.key === 'F') && !e.target.closest?.('input') && !e.metaKey && !e.ctrlKey) document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.(); });
   // what the voice can make it do
@@ -246,6 +248,7 @@ async function start() {
     L.uExp.value = level * .10 + mix(.20, mix(.74, .95, reach), ss(.5, 2.6, w)); fogU.uPow.value = mix(.12, mix(.8, .62, reach) + charge * .35, ss(.3, 2.4, w)) * (1 + jolt * 20);
     fogU.uC.value.set(hx * .8 + Math.sin(now * .3) * .08, hy + .02); L.uCur.value.set(cur.x, cur.y + .5); L.uCurAmt.value = .5 * ss(1.4, 2.6, w);
 
+    if ((reach > .3) !== reached) { reached = reach > .3; sound.move(reached ? 1 : .6); }
     // hands: they copy the visitor, a beat late
     const hs = (wide ? .60 : .37) * Math.min(1, base * 1.05), home = wide ? .29 * Math.min(asp, 1.8) : asp * .25, homeY = wide ? -.03 : -.165;
     const kt = now - knock, thump = kt < .62 ? (kt < .22 ? -ss(0, .22, kt) * .6 : kt < .30 ? mix(-.6, 1, ss(.22, .30, kt)) : 1 - ss(.30, .62, kt)) : 0;
@@ -342,7 +345,7 @@ async function start() {
   root.classList.add('ready');
   function tick(t) {
     const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; lenis?.raf(t);
-    if (t > 4000 && frames++ < 400) { slow += dt > (fine ? .026 : .038) ? 1 : 0; if (frames % 80 === 0) { if (slow > 45 && dpr > (fine ? .8 : 1.2)) { dpr = Math.max(fine ? .75 : 1.2, dpr * .8); size(); } slow = 0; } } // resizing clears the canvas, so draw after it
+    if (t > 4000 && frames++ < 400) { slow += dt > (fine ? .026 : .03) ? 1 : 0; if (frames % 80 === 0) { if (slow > 45 && dpr > (fine ? .8 : 1.2)) { dpr = Math.max(fine ? .75 : 1.2, dpr * .8); size(); } slow = 0; } } // resizing clears the canvas, so draw after it
     if (!document.hidden) step(dt, scrollY / innerHeight);
     requestAnimationFrame(tick);
   }
