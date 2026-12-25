@@ -1,10 +1,14 @@
 // Its voice. Every fixed line is a recording made once by tools/voice.py, so it sounds the same on every computer
 // and Android phone and starts at once. New sentences are spoken by the same voice on the site's own server
-// (site/api/voice.py), one sentence at a time; the device's voice only steps in when that is out of reach. iPhones use the phone's own male voice, because there the browser only
-// keeps listening properly after its own speech (WebKit bug 321436).
+// (site/api/voice.py), one sentence at a time; the device's voice only steps in when that is out of reach. iPhones too: talk.js lets the phone say one silent
+// letter before it listens again, because there the browser only keeps hearing after its own speech (WebKit bug 321436).
 import { offline, kept } from './offline.js';
 const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const synth = window.speechSynthesis, wait = (n) => new Promise((r) => setTimeout(r, n));
+// An iPhone with its ringer switched off would keep him silent. As playback he is heard, like a video. Not while the
+// microphone is in use: then the phone has to choose by itself.
+let using = false;
+const loudly = () => { const a = navigator.audioSession; if (apple && a) try { a.type = using ? 'auto' : 'playback'; } catch { /* older */ } };
 let ctx, out, ana, buf, list, listing, nodes = [], stream, ears, ebuf, turn = 0, all;
 const clips = new Map(), small = matchMedia('(pointer: coarse)').matches;
 const graph = () => { if (ctx) return ctx; ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); out = ctx.createGain(); ana = ctx.createAnalyser(); ana.fftSize = 512; buf = new Float32Array(512); out.connect(ana); ana.connect(ctx.destination); return ctx; };
@@ -80,12 +84,15 @@ export const voice = {
   clip: false,
   hide(f) { hidden = f; },
   tongue(l) { if (tongue === l) return; tongue = l; all = false; },
+  // The microphone is about to be used, or free again.
+  mode(v) { if (using !== v) { using = v; loudly(); } },
   // null tells the face to move its mouth by itself
   level() { if (nodes.length && ctx?.state === 'running') return Math.min(1, rms(ana, buf) * 5.2); return talkingTo ? undefined : 0; },
   mic() { return ears ? Math.min(1, rms(ears, ebuf) * 9) : 0; },
   // The microphone with this page's own music taken out, if the browser can do that.
   get track() { const t = ears && stream?.getAudioTracks()[0]; return t?.readyState === 'live' && t.getSettings?.().echoCancellation ? t : null; },
-  unlock() { if (!apple || tongue !== 'en') graph().resume?.(); else if (ctx) ctx.resume(); },
+  unlock() { graph().resume?.(); loudly(); },
+  context: () => graph(),
   // Opens the microphone for the ring. It also lets a returning visitor hear the first answer without a tap.
   async hear(brief) {
     if (stream || !navigator.mediaDevices?.getUserMedia) return;
@@ -97,17 +104,17 @@ export const voice = {
   // Gets the short answers ready first, then keeps the rest for a visit without internet, one by one: every line on a
   // computer or a phone on Wi-Fi, the shorter ones on a phone that may be paying for its data.
   async load() {
-    if ((apple && tongue === 'en') || all) return; all = true; await index(); if (!list) { all = false; return; }
+    if (all) return; all = true; await index(); if (!list) { all = false; return; }
     const mine = tongue; await Promise.allSettled(quick().slice(0, small ? 50 : 120).map(clip)); await kept;
     const l = navigator.connection, names = Object.keys(list[mine] ?? {}).sort((a, b) => a.length - b.length);
     await store(l?.saveData ? [] : small && l?.type !== 'wifi' ? names.filter((n) => n.length < 60).slice(0, 260) : names, () => tongue === mine);
   },
   // A visitor who never opened the talk screen should still find a voice there when the internet is gone.
-  async pack() { if (apple && tongue === 'en' || navigator.connection?.saveData) return; await kept; await index(); if (list && !all) await store(quick().slice(0, small ? 50 : 120), () => !all); },
+  async pack() { if (navigator.connection?.saveData) return; await kept; await index(); if (list && !all) await store(quick().slice(0, small ? 50 : 120), () => !all); },
   async say(text, o) {
     const me = ++turn, live = o.live; this.clip = false; o.live = () => live() && me === turn;
     if (o.muted) return pretend(text, o);
-    if (apple && tongue === 'en') return device(text, o);
+    loudly();
     await Promise.race([index(), wait(1500)]); if (!o.live()) return;
     // Recorded parts are ready at once; the rest is made while he speaks.
     const jobs = (o.v ?? [text]).flatMap((p) => list && file(p) ? [{ t: p, b: clip(p) }] : pieces(p).map((t) => ({ t, fresh: true }))); for (const j of jobs) j.b?.catch(() => {});
@@ -117,7 +124,7 @@ export const voice = {
       let next = jobs[0].fresh ? make(jobs[0].t, o.pitch) : jobs[0].b;
       for (let i = 0; i < jobs.length; i++) {
         const j = jobs[i], b = await Promise.race([next, wait(j.fresh ? i ? 15000 : SAFE : 3000).then(() => Promise.reject())]); if (!o.live()) break;
-        if (!i) { if (ctx.state !== 'running') { await Promise.race([ctx.resume(), wait(150)]); if (ctx.state !== 'running') { ctx.suspend(); return pretend(text, o); } } this.clip = true; ticking = setInterval(show, 33); }
+        if (!i) { if (ctx.state !== 'running') { await Promise.race([ctx.resume(), wait(apple ? 600 : 150)]); if (ctx.state !== 'running') { ctx.suspend(); return apple ? device(text, o) : pretend(text, o); } } this.clip = true; ticking = setInterval(show, 33); }
         const n = jobs[i + 1]; if (n) { next = n.fresh ? make(n.t, o.pitch) : n.b; next.catch(() => {}); }
         const s = ctx.createBufferSource(), rate = j.fresh ? deep(o.pitch) : 1, long = b.duration / rate; s.buffer = b; s.playbackRate.value = rate; s.connect(j.fresh ? polish() : out);
         at = Math.max(at, ctx.currentTime + .02); s.start(at); nodes.push(s); spans.push({ at, long, from: done, size: j.t.length }); done += j.t.length;
@@ -132,8 +139,8 @@ export const voice = {
     return device(o.v || !done ? (done ? left : text) : left, { ...o, show: (f) => o.show(before + (1 - before) * f) });
   },
   // Asked for early, while he still says "let me think", so the answer starts at once.
-  ready(text, pitch) { if (!(apple && tongue === 'en') && !file(text)) { for (const p of pieces(text).slice(0, 2)) make(p, pitch).catch(() => {}); } },
-  wake() { if (!(apple && tongue === 'en') && Date.now() > rest) fetch('api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"warm":1}' }).then((r) => { if (r.status === 429 || r.status === 404) rest = Date.now() + 6e5; }).catch(() => {}); },
+  ready(text, pitch) { if (!file(text)) { for (const p of pieces(text).slice(0, 2)) make(p, pitch).catch(() => {}); } },
+  wake() { if (Date.now() > rest) fetch('api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"warm":1}' }).then((r) => { if (r.status === 429 || r.status === 404) rest = Date.now() + 6e5; }).catch(() => {}); },
   // A phrase nobody hears, which iPhones need before each listening session.
   hush(then) { if (!apple || !synth) return then(); let done = false; const go = () => { if (!done) { done = true; then(); } }, u = keepU = new SpeechSynthesisUtterance('a'); u.volume = .01; u.rate = 2; const m = pickMan(); if (m) u.voice = m; u.onend = u.onerror = go; setTimeout(go, 3500); synth.speak(u); },
   quiet() { this.stop(); },

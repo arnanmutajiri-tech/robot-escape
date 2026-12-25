@@ -170,3 +170,9 @@ Built with Three.js and Lenis. No trackers, no cookies, strict security headers 
 npm install
 npm run build   # bundles src/ into site/js/main.js
 ```
+
+## On a phone
+- Portrait and landscape have their own sizes at the end of `site/style.css` (`pointer: coarse`): buttons of 44 px, one Close button at the top, and the talk screen lifts above the keyboard (`lift` in `src/talk.js`).
+- Max has his own recorded voice on iPhones too, also with the ringer switched off (`loudly` in `src/voice.js`).
+- Some browsers cannot turn speech into text (Firefox, and an iPhone home screen app when Apple's service does not answer). Then `src/tape.js` records one question and `site/api/hear.mjs` has Whisper on Cloudflare's free plan write it down. Not for Kinyarwanda, which that model does not know.
+- Home screen: `site/manifest.webmanifest`, `site/icons/`, and the `apple-` lines in `index.html`.

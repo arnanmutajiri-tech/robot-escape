@@ -1,7 +1,7 @@
 // Keeps ÉVEIL working without internet after one visit. tools/bust.mjs fills in FILES and VERSION and writes site/sw.js.
 // The page itself always comes from the network when there is one, so nobody stays on an old version; the saved copy
 // is one complete set, exchanged as a whole. Voice recordings have their content in their name and are kept between versions.
-const VERSION = '312f2472', FILES = ["./","style.css?v=f6fc49c3","js/main.js?v=43536ed8","favicon.svg","fonts/anybody.woff2","voice/index.json","img/body.webp","img/cables.webp","img/hand-fist.webp","img/hand-open.webp","img/hand.bin","img/head-down.webp","img/head-front.webp","img/head-left.webp","img/head-right.webp","img/head.bin"], CORE = `eveil-${VERSION}`, VOICE = 'eveil-voice', SLOW = 5000;
+const VERSION = 'a5b03421', FILES = ["./","style.css?v=456d0b4f","js/main.js?v=0ea6a3a2","favicon.svg","manifest.webmanifest","fonts/anybody.woff2","voice/index.json","img/body.webp","img/cables.webp","img/hand-fist.webp","img/hand-open.webp","img/hand.bin","img/head-down.webp","img/head-front.webp","img/head-left.webp","img/head-right.webp","img/head.bin"], CORE = `eveil-${VERSION}`, VOICE = 'eveil-voice', SLOW = 5000;
 const saved = (r) => caches.open(CORE).then((c) => c.match(r));
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CORE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

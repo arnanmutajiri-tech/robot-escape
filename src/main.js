@@ -117,9 +117,10 @@ async function start() {
   }
 
   /* ---------- size ---------- */
-  let W, H, asp, dpr = Math.min(devicePixelRatio || 1, fine ? 1.75 : 1.5), builtFor = 0;
+  let W, H, asp, dpr = Math.min(devicePixelRatio || 1, fine ? 1.75 : 2), builtFor = 0;
   function size() {
-    W = innerWidth; H = canvas.clientHeight || innerHeight; asp = W / H; fogU.uAsp.value = asp; cam.aspect = asp; cam.updateProjectionMatrix();
+    const w = innerWidth, h = canvas.clientHeight || innerHeight; if (w === W && h === H && gl.getPixelRatio() === dpr) return; // the address bar of a phone comes and goes
+    W = w; H = h; asp = W / H; fogU.uAsp.value = asp; cam.aspect = asp; cam.updateProjectionMatrix();
     gl.setPixelRatio(dpr); gl.setSize(W, H, false); rt.setSize(Math.round(W * dpr), Math.round(H * dpr)); spU.uPx.value = dpr * H / 900;
     if (Math.abs(asp - builtFor) > .02) { breakable(asp); builtFor = asp; }
   }
@@ -341,7 +342,7 @@ async function start() {
   root.classList.add('ready');
   function tick(t) {
     const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; lenis?.raf(t);
-    if (t > 4000 && frames++ < 400) { slow += dt > .026 ? 1 : 0; if (frames % 80 === 0) { if (slow > 45 && dpr > .8) { dpr = Math.max(.75, dpr * .8); size(); } slow = 0; } } // resizing clears the canvas, so draw after it
+    if (t > 4000 && frames++ < 400) { slow += dt > (fine ? .026 : .038) ? 1 : 0; if (frames % 80 === 0) { if (slow > 45 && dpr > (fine ? .8 : 1.2)) { dpr = Math.max(fine ? .75 : 1.2, dpr * .8); size(); } slow = 0; } } // resizing clears the canvas, so draw after it
     if (!document.hidden) step(dt, scrollY / innerHeight);
     requestAnimationFrame(tick);
   }

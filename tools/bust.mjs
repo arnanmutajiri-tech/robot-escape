@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { cre
 const page = 'site/index.html', v = (f) => createHash('sha1').update(readFileSync(`site/${f}`)).digest('hex').slice(0, 8);
 writeFileSync(page, readFileSync(page, 'utf8').replace(/(style\.css|js\/main\.js)(\?v=\w+)?"/g, (_, f) => `${f}?v=${v(f)}"`));
 // The offline copy: everything the page needs except the voice, under a version of its own.
-const list = ['favicon.svg', 'fonts/anybody.woff2', 'voice/index.json', ...readdirSync('site/img').filter((f) => f !== 'share.jpg').map((f) => `img/${f}`)];
+const list = ['favicon.svg', 'manifest.webmanifest', 'fonts/anybody.woff2', 'voice/index.json', ...readdirSync('site/img').filter((f) => f !== 'share.jpg').map((f) => `img/${f}`)];
 const files = ['./', ...readFileSync(page, 'utf8').match(/(?:style\.css|js\/main\.js)\?v=\w+/g), ...list], sw = readFileSync('tools/sw.js', 'utf8');
 const version = createHash('sha1').update(sw); for (const f of ['index.html', ...list]) version.update(readFileSync(`site/${f}`));
 writeFileSync('site/sw.js', sw.replace('{FILES}', () => JSON.stringify(files)).replace('{VERSION}', version.digest('hex').slice(0, 8)));
