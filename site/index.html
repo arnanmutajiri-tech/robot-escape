@@ -18,8 +18,8 @@
 <meta name="apple-mobile-web-app-title" content="ÉVEIL">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preload" href="fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=0dba67c7">
-<script src="js/main.js?v=79fa0822" defer></script>
+<link rel="stylesheet" href="style.css?v=6264c9c6">
+<script src="js/main.js?v=d0d8d125" defer></script>
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
@@ -33,6 +33,7 @@
   <section class="say" id="wake">
     <h2>Wake</h2>
     <p>It saw you first. <span class="m">Move your cursor.</span><span class="t">Slide your finger.</span></p>
+    <div class="do" id="clap" hidden><button class="btn" type="button">Wake him with a clap</button></div>
   </section>
   <section class="say" id="reach">
     <h2>Reach</h2>
@@ -47,9 +48,14 @@
     <p>Check your <span class="m">cursor</span><span class="t">screen</span>. It left with you.</p>
     <div class="do"><a class="btn" href="#top" data-go="0">Lock it back in</a><a class="lnk" href="https://arnan-portfolio-phi.vercel.app">See more of my work</a></div>
   </section>
+  <section class="say" id="sleep" aria-live="polite">
+    <h2>Clap twice</h2>
+    <p>He is asleep. A click wakes him too.</p>
+  </section>
 </main>
 <button id="palm" type="button" aria-label="Press and hold its palm to break the glass"><i></i><span id="mood">Hold</span></button>
 
+<ol id="skills" aria-hidden="true"></ol>
 <section id="chat" aria-label="Talk to the robot" data-state="off" inert>
   <div id="lens" hidden>
     <div class="view"><video playsinline muted autoplay></video><canvas></canvas><img alt="Your photo with the robot" hidden></div>

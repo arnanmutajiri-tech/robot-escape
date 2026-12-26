@@ -115,6 +115,19 @@ void main(){
   gl_FragColor=o*f;
 }`;
 
+// Light bursting out behind him when a clap wakes him: two rings that run outward and rays between them. uT is the time since the burst.
+export const burstFrag = `
+precision highp float; varying vec2 vU; uniform vec2 uC; uniform float uAsp,uT;
+float h(float n){ return fract(sin(n*91.7)*437.5); }
+void main(){
+  vec2 p=(vU-.5)*vec2(uAsp,1.)-uC; float r=length(p), a=atan(p.y,p.x)/6.28318+.5, go=1.-exp(-uT*1.9), f=exp(-uT*1.5)*smoothstep(0.,.05,uT);
+  float r1=go*1.7, r2=max(0.,uT-.16); r2=(1.-exp(-r2*1.6))*1.45;
+  float ring=exp(-abs(r-r1)*46.)*1.5+exp(-abs(r-r1)*9.)*.35, ring2=exp(-abs(r-r2)*80.)*step(.16,uT);
+  float rays=0.; for(int i=0;i<2;i++){ float N=i==0?84.:190., c=a*N, id=floor(c), s=h(id+float(i)*37.), run=uT*(1.1+1.5*s)+s*.35-.25, d=r-run; rays+=smoothstep(.5,.1,abs(fract(c)-.5))*step(.45,s)*smoothstep(-.42,0.,d)*step(d,0.)*step(.12,r)*(i==0?.75:.4); }
+  float core=exp(-r*r*7.)*exp(-uT*3.2)*1.5;
+  vec3 blue=vec3(.20,.55,1.), gold=vec3(1.,.62,.20);
+  gl_FragColor=vec4((blue*(ring+rays*mix(1.,.5,r))+gold*(ring2+core+rays*.35))*f,0.);
+}`;
 export const fogVert = `varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,1.,1.); }`;
 export const fogFrag = `
 precision highp float; varying vec2 vU;

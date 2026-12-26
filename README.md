@@ -60,6 +60,13 @@ Max waits until the visitor has stopped, then answers the whole sentence. The wa
 #### Over music
 On a computer the song plays at 60% while the microphone is on. When somebody speaks up it drops to 14% at once, and to 8% after the name. Chrome 135 or newer listens to a microphone with the page's own music taken out (`voice.track`); if that fails, the ordinary microphone is used. A rough version of the name ("mac", "marks") counts while a song plays, and a clear "stop the music", "next song" or "volume down" works without the name. Music from other speakers in the room cannot be removed or turned down. iPhones cannot listen while a song plays.
 
+### A double clap wakes him (computers only)
+With the microphone on, two quick claps start a show: dark, his eyes, light behind him, both hands on the glass, then a short introduction (`src/intro.js`) while each skill lights up. After that he listens. Phones never do this.
+- `src/clap.js` hears the claps on the device; nothing is recorded or sent. One clap, applause, typing and music are left out, and it stops when the microphone is off.
+- Whoever allowed the microphone before finds him asleep ("Clap twice"). Everybody else has the button "Wake him with a clap" on the first scene. Without a microphone that button starts the same show.
+- A click, a key or a voice stops the introduction. The voice only works where the browser takes his own sound out of the microphone (`echoCancellation: 'all'`).
+- Chrome plays no sound before the first click on a page. Then the show runs with subtitles, and one click starts it again with sound.
+
 ## Max's skills
 
 The small "Menu" button lists them, with quick orders and the privacy notes; all can be asked for by voice too. The talk screen itself stays clean (Arnan's rule): words, typing box, languages, microphone.

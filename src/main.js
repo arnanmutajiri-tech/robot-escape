@@ -48,6 +48,8 @@ async function start() {
 
   const ringU = { uCol: { value: new Color() }, uTime: L.uTime, uOn: { value: 0 }, uHear: { value: 0 }, uTalk: { value: 0 }, uMic: { value: 0 } }, ring = add(new Mesh(new PlaneGeometry(1, 1), mat(S.bodyVert, S.ringFrag, ringU)), 1);
 
+  const burstU = { uC: fogU.uC, uAsp: fogU.uAsp, uT: { value: 9 } }, burst = add(new Mesh(new PlaneGeometry(2, 2), mat(S.fogVert, S.burstFrag, burstU)), 1); burst.visible = false;
+
   /* ---------- robot ---------- */
   const bot = new Group(); scene.add(bot);
   const gridGeo = (nx, ny, at) => { const g = new BufferGeometry(), ix = []; for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = y * (nx + 1) + x; ix.push(i, i + 1, i + nx + 1, i + 1, i + nx + 2, i + nx + 1); } for (const k in at) g.setAttribute(k, new BufferAttribute(at[k], at[k].length / ((nx + 1) * (ny + 1)))); g.setIndex(ix); return g; };
@@ -144,11 +146,15 @@ async function start() {
   palm.addEventListener('contextmenu', (e) => e.preventDefault());
   // Sound is there for everybody, from the first tap, click or key on. Then he wakes up once more, to be heard.
   let heardWake = false;
-  for (const n of ['pointerup', 'click', 'keydown']) addEventListener(n, (e) => { sound.start(); voice.loudly(); if (heardWake || (n === 'keydown' && /^(Tab|Shift|Control|Alt|Meta|Escape)$/.test(e.key))) return; heardWake = true; if (!out && scrollY < innerHeight * .8) { sound.wake(); blink = now + .9; R.pop = Math.max(R.pop, .4); } }, true);
+  for (const n of ['pointerup', 'click', 'keydown']) addEventListener(n, (e) => { sound.start(); voice.loudly(); if (heardWake || (n === 'keydown' && /^(Tab|Shift|Control|Alt|Meta|Escape)$/.test(e.key))) return; heardWake = true; if (R.asleep || now < R.showUntil) return; if (!out && scrollY < innerHeight * .8) { sound.wake(); blink = now + .9; R.pop = Math.max(R.pop, .4); } }, true);
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); goTo(+b.dataset.go, 2); }));
   addEventListener('keydown', (e) => { if ((e.key === 'f' || e.key === 'F') && !e.target.closest?.('input') && !e.metaKey && !e.ctrlKey) document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.(); });
   // what the voice can make it do
-  const R = { open: false, speaking: false, listening: false, tint: null, tints: null, flood: false, seen: null, auto: false, act: null, pop: 0, hurt: 0,
+  const R = { asleep: false, showUntil: -1, dark: 0,
+    // On a computer (talk.js): he sleeps until a clap, a click, a key or a scroll. wake() without a show is that click.
+    sleep() { if (out || this.open || scrollY > 40) return false; this.asleep = true; return true; },
+    wake(show) { if (!this.asleep && !show) return; this.asleep = false; awake = now + (show ? .55 : .05); if (show) { this.showAt = awake + (calm ? 0 : 1.25); this.showUntil = this.showAt + 2.2; fired = pressed = false; goTo(0, .3); } else if (sound.on) sound.wake(); },
+    open: false, speaking: false, listening: false, tint: null, tints: null, flood: false, seen: null, auto: false, act: null, pop: 0, hurt: 0,
     gesture(k) { this.act = { k, at: now }; }, isOut: () => out, flash() { this.pop = 1; },
     knock() { this.gesture('bump'); }, perk() { perk = 1; blink = now + 2; },
     escape() { goTo(3, 1.4); setTimeout(() => { this.auto = true; }, calm ? 100 : 1500); }, lock() { goTo(0, 2); },
@@ -164,6 +170,7 @@ async function start() {
     else if (now - G.at > 1.5 || (end && now - G.at > .8)) { G.at = now; G.look = [rand(-.2, .2), rand(-.09, .1)]; }
     if (i >= n - 1) G.look = [0, 0];
   };
+  let fired = true, pressed = true; // of the wake-up show: the burst, and the hands against the glass
   let tone2 = 0, level = 0, talkIn = 0, tintIn = 0, flood = 0, perk = 0, lean = 0, thrust = 0, mic = 0; const tintC = [1, 1, 1];
   function portrait(n) {
     // the robot alone, on a transparent ground, for the photo
@@ -182,7 +189,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => { document.title = document.hidden ? (out ? 'It came with you' : 'Come back') : (out ? 'It got out' : title); });
 
   /* ---------- the frame ---------- */
-  const words = $('main'), panels = [...document.querySelectorAll('.say')], ticks = [...document.querySelectorAll('nav [data-go]')], bug = $('#bug');
+  const words = $('main'), panels = [...document.querySelectorAll('.say:not(#sleep)')], sleeper = $('#sleep'), ticks = [...document.querySelectorAll('nav [data-go]')], bug = $('#bug');
   // small steps, or the fast springs blow up on a slow device
   const spring = (o, k, v, to, f, dt, z = 1) => { const n = Math.max(1, Math.ceil(dt * f / .3)), h = dt / n; for (let i = 0; i < n; i++) { o[v] += ((to - o[k]) * f * f - 2 * z * f * o[v]) * h; o[k] += o[v] * h; } };
   const g = { yaw: 0, vyaw: 0, pit: 1, vpit: 0, gx: 0, vgx: 0, gy: 0, vgy: 0, lid: 1 }; let blink = 3, idle = { x: 0, y: 0, t: 0 };
@@ -193,7 +200,8 @@ async function start() {
   function step(dt, u) {
     now += dt; L.uTime.value = now;
     if (awake < 0) awake = now + (calm ? 0 : .7);
-    const w = now - awake, live = ss(0, .1, w), wide = asp > .9, wide0 = wide;
+    if (R.asleep && (scrollY > 40 || R.open)) R.wake(); if (R.asleep) awake = now + .5;
+    const w = now - awake, showing = now < R.showUntil, since = showing ? now - R.showAt : 9, live = ss(0, .1, w), wide = asp > .9, wide0 = wide;
     // where are we in the story
     const reach = ss(.75, 1.45, u), crackCh = ss(2.35, 2.95, u), pour = clamp((u - 3.05) / .95) * .8;
     const breakAt = clamp((u - 4.0) / .85), held = held0 || (R.auto && u > 2.6); if (u > 4.1) R.auto = false;
@@ -237,6 +245,13 @@ async function start() {
     const flick = w < 1.3 ? (Math.sin(w * 47) * Math.sin(w * 31) > -.15 ? 1 : .15) : 1;
     headU.uEyeOn.value = live * flick * mix(.8, 1.1, charge) * (1 + perk * .9 + lean * .18 + level * .25);
 
+    // the wake-up show: dark, the eyes, light bursting out, both hands against the glass
+    R.dark += ((R.asleep ? .5 : showing && w < 0 ? 1 : 0) - R.dark) * Math.min(1, dt * (w < 0 ? 14 : 5));
+    if (showing && !fired && w > .02) { fired = true; sound.wake(); }
+    burstU.uT.value = since; burst.visible = since >= 0 && since < 3; if (burst.visible && since < .1) { R.pop = calm ? 0 : .7; if (!calm) shake = Math.max(shake, .5); }
+    if (showing && !pressed && since > .75) { pressed = true; tap(); }
+    const hands = Math.max(reach, showing ? ss(.05, .6, since) * (1 - ss(1.7, 2.2, since)) : 0);
+
     // light: cold blue, hard white, gold
     const tone = Math.max(ss(.8, 1.6, u), ss(0, .55, charge) + 1 * (charge > 0 ? 1 : 0) * ss(0, .1, charge)), tt = clamp(tone + 0, 0, 2);
     L.uBack.value.setRGB(...blend(BACK, tt)); L.uKey.value.setRGB(...blend(KEY, tt));
@@ -245,7 +260,7 @@ async function start() {
     tintIn += ((R.tint ? 1 : 0) - tintIn) * Math.min(1, dt * 5); if (R.tint) for (let i = 0; i < 3; i++) tintC[i] += (R.tint[i] - tintC[i]) * Math.min(1, dt * 6);
     { const c = L.uEye.value; c.setRGB(mix(c.r, tintC[0], tintIn), mix(c.g, tintC[1], tintIn), mix(c.b, tintC[2], tintIn)); }
     flood += ((R.flood ? 1 : 0) - flood) * Math.min(1, dt * 5); R.pop *= Math.exp(-dt * 7);
-    L.uExp.value = level * .10 + mix(.20, mix(.74, .95, reach), ss(.5, 2.6, w)); fogU.uPow.value = mix(.12, mix(.8, .62, reach) + charge * .35, ss(.3, 2.4, w)) * (1 + jolt * 20);
+    const dim = 1 - R.dark * .85; L.uExp.value = (level * .10 + (since < 3 ? Math.exp(-Math.max(0, since) * 2) * (since >= 0 ? .55 : 0) : 0) + mix(.20, mix(.74, .95, reach), ss(.5, 2.6, w))) * dim; fogU.uPow.value = dim * mix(.12, mix(.8, .62, reach) + charge * .35, ss(.3, 2.4, w)) * (1 + jolt * 20);
     fogU.uC.value.set(hx * .8 + Math.sin(now * .3) * .08, hy + .02); L.uCur.value.set(cur.x, cur.y + .5); L.uCurAmt.value = .5 * ss(1.4, 2.6, w);
 
     if ((reach > .3) !== reached) { reached = reach > .3; sound.move(reached ? 1 : .6); }
@@ -255,16 +270,16 @@ async function start() {
     if (kt > .29 && kt < .6 && !knocked) { knocked = 1; shake = 1; sound.knock(); }
     const win = ss(.97, 1.03, hold) * (1 - ss(.0, .5, breakAt));
     const free = 1 - crackCh, tx = home + clamp(cur.x - home, -.17, .17) * free * (wide ? 1 : .5) + (calm ? 0 : Math.sin(now * .9) * .004), tyy = homeY + clamp(cur.y - homeY, -.15, .2) * free * .9 + (calm ? 0 : Math.cos(now * 1.2) * .004);
-    spring(right, 'x', 'vx', tx, 7, dt, .8); spring(right, 'y', 'vy', mix(-1.0, tyy, reach), 7, dt, .85);
+    spring(right, 'x', 'vx', tx, 7, dt, .8); spring(right, 'y', 'vy', mix(-1.0, tyy, hands), 7, dt, .85);
     const lx = -(wide ? asp * .5 - .19 : asp), ly = homeY - .05 + clamp(cur.y, -.2, .2) * .22;
-    spring(left, 'x', 'vx', lx + clamp(cur.x + .5, -.1, .1) * .3, 5, dt, .85); spring(left, 'y', 'vy', mix(-1.0, ly, ss(1.05, 1.7, u)), 5, dt, .85);
+    spring(left, 'x', 'vx', lx + clamp(cur.x + .5, -.1, .1) * .3, 5, dt, .85); spring(left, 'y', 'vy', mix(-1.0, ly, Math.max(ss(1.05, 1.7, u), showing ? hands : 0)), showing ? 7 : 5, dt, .85);
     right.push = Math.max(thump, win);
     const k = hs * (1 + right.push * .16 + charge * .04);
     right.m.scale.set(k, k, 1); right.m.position.set(right.x + jolt, right.y + .5, .12); right.m.rotation.z = clamp(-right.vx * .22, -.28, .28) - .03;
     right.u.uFist.value = Math.max(kt < .62 ? ss(0, .16, kt) * (1 - ss(.40, .62, kt)) : 0, ss(.86, .97, hold) * (1 - ss(.3, .6, breakAt)));
-    right.u.uAlpha.value = ss(.7, 1.0, u) * (1 - talkIn); right.u.uDim.value = 1.05;
+    right.u.uAlpha.value = Math.max(ss(.7, 1.0, u), showing ? hands : 0) * (1 - talkIn); right.u.uDim.value = 1.05;
     left.m.scale.set(-hs * .96, hs * .96, 1); left.m.position.set(left.x + jolt, left.y + .5, .12); left.m.rotation.z = .09 + clamp(-left.vx * .2, -.2, .2);
-    left.m.visible = wide; left.u.uAlpha.value = ss(1.0, 1.3, u) * (1 - talkIn); left.u.uDim.value = .9;
+    left.m.visible = wide; left.u.uAlpha.value = Math.max(ss(1.0, 1.3, u), showing ? hands : 0) * (1 - talkIn); left.u.uDim.value = .9;
 
     // the ring wakes up with the voice
     mic += ((R.listening ? R.mic?.() ?? 0 : 0) - mic) * Math.min(1, dt * 18);
@@ -317,7 +332,8 @@ async function start() {
 
     // words
     const at = u < .85 ? 0 : u < 2.35 ? 1 : u < 4.05 ? 2 : u > 4.62 ? 3 : -1;
-    const show = R.open ? -1 : at === 0 && w < 2 ? -1 : (at === 1 && u < 1.1) || (at === 2 && u < 2.6) ? -1 : at;
+    const show = R.open || R.asleep || showing ? -1 : at === 0 && w < 2 ? -1 : (at === 1 && u < 1.1) || (at === 2 && u < 2.6) ? -1 : at;
+    if (step.z !== R.asleep) { step.z = R.asleep; sleeper.classList.toggle('in', R.asleep); }
     if (step.s !== show) { step.s = show; panels.forEach((p, i) => { p.classList.toggle('in', i === show); p.inert = i !== show; }); }
 
     const lit = u > 4.12 ? 3 : Math.max(at, 0); if (step.l !== lit) { step.l = lit; ticks.forEach((t, i) => i === lit ? t.setAttribute('aria-current', 'step') : t.removeAttribute('aria-current')); }
@@ -340,7 +356,7 @@ async function start() {
   }
 
   let last = 0, slow = 0, frames = 0, run = true;
-  if (location.hash === '#step') { window.robot = { step, ptr, g, setNow: (x, y) => { ptr.x = x; ptr.y = y; ptr.at = now; ptr.cx = (x / asp + .5) * W; ptr.cy = (.5 - y) * H; }, grab, tap, get now() { return now; } }; run = false; }
+  if (location.hash === '#step') { window.robot = { step, ptr, g, R, setNow: (x, y) => { ptr.x = x; ptr.y = y; ptr.at = now; ptr.cx = (x / asp + .5) * W; ptr.cy = (.5 - y) * H; }, grab, tap, get now() { return now; } }; run = false; }
   initTalk(R); keep(() => R.open || scrollY > 40); setTimeout(() => voice.pack(), 3000); if (window.robot) window.robot.R = R;
   root.classList.add('ready');
   function tick(t) {

@@ -22,5 +22,6 @@ export const allow = {
   ask() { clearTimeout(timer); if (heard || state === 'granted' || state === 'denied') return; timer = setTimeout(() => put(ASK[lang()]), 350); },
   done() { clearTimeout(timer); heard = true; put(''); },
   refused() { clearTimeout(timer); heard = false; put(HOW[where][lang()]); },
+  note(t) { clearTimeout(timer); put(t); },
   clear() { clearTimeout(timer); put(''); },
 };

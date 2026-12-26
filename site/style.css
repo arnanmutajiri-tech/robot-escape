@@ -147,3 +147,10 @@ button,a,input{touch-action:manipulation}#palm{touch-action:none}
 }
 @media(pointer:coarse) and (max-aspect-ratio:9/10){.talking #talk{background:#0b0e15b3;border:1px solid #ffffff38}}
 @media(pointer:coarse) and (max-height:500px) and (min-aspect-ratio:9/10){.talking nav,.talking footer{visibility:hidden}#chat{width:min(480px,50vw);left:max(var(--pad),env(safe-area-inset-left));bottom:calc(4px + env(safe-area-inset-bottom))}#heard{margin-bottom:2px;font-size:14px}#ask{margin-top:8px}#langs{margin-top:0}.foot{margin-top:-6px}.typing #heard{display:none}}
+/* a double clap wakes him (computers only): the invitation, and the skills that light up beside him */
+#clap button{border:0;cursor:pointer;pointer-events:none}.in #clap button{pointer-events:auto}#clap[hidden]{display:none}
+#skills{position:fixed;z-index:3;right:var(--pad);top:50%;translate:0 -50%;list-style:none;padding:0;text-align:right;visibility:hidden;opacity:0;transition:opacity .5s,visibility 0s .5s;pointer-events:none}
+#skills.in{visibility:visible;opacity:1;transition:opacity .4s}
+#skills li{font-size:clamp(18px,1.9vw,30px);line-height:1.75;font-weight:800;font-stretch:112%;color:#ffffff47;text-shadow:0 1px 14px #000;transition:color .25s,translate .5s var(--ease),font-stretch .5s var(--ease)}
+#skills li.lit{color:var(--ink)}#skills li.now{color:var(--gold);translate:-14px 0;font-stretch:132%}
+@media(max-width:900px),(pointer:coarse){#skills,#clap{display:none}}

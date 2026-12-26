@@ -34,7 +34,14 @@ const PEOPLE = [
 ];
 const parents = (t, l) => { const has = PEOPLE.map(([re]) => re[l].test(t)); return has[0] || has[1] && has[2] ? PEOPLE[0][1] : PEOPLE.find((_, i) => has[i])?.[1]; };
 const JOKE = ['That information is confidential.', 'But since you asked.', 'They are the only people who can boss Arnan around. The names, he has to tell you himself.'];
+// He says that he and Arnan are still discussing the lock. This is for whoever wants to know more (Arnan's words).
+const TALKS = {
+  en: /\b(?:why|what|how come)\b.{0,16}\b(?:are|r|were) (?:you|u|both|the two)\b.{0,24}\b(?:discussing|arguing|negotiating)\b|^(?:but |so |and )?(?:why |what |how come |still |you |are |you are |really )*(?:discussing|discuss)(?: it| that| about)?(?: still| what| why)?$|\bare (?:you|u) (?:two|guys|and (?:him|he|arnan|your creator))\b.{0,12}\b(?:good|ok|okay|fighting|friends)\b/,
+  fr: /(?:pourquoi|de quoi|encore|toujours).{0,14}(?:vous|tu|en) .{0,10}discut/, it: /(?:perche|di cosa|ancora).{0,10}(?:ne |state |stai |stavate ).{0,16}(?:discut|negozia)/,
+  rw: /(?:kuki|kubera iki|iki).*(?:muganira|mukiganira|mubiganiraho|mukibiganiraho|muracyabiganiraho)/, zh: /(?:为什么|怎么).{0,6}(?:还在|你们).{0,6}(?:商量|讨论)|你们.{0,6}(?:商量|讨论)(?:什么|啥)/,
+}, GOOD = "Yeah, me and him are good. It's confidential.";
 export function personal(t, l) {
+  if (TALKS[l].test(t)) return { g: 'nod', say: GOOD };
   const R = RULES[l]; if (R.key.test(t)) return { offer: 'open', soft: true, say: KEY };
   if (R.kin.test(t)) return { g: 'nod', say: KIN }; if (R.ask.test(t) || (/arnan|阿尔?[南兰难]/.test(t) && NEAR[l].test(t))) return SISTERS[l].test(t) ? { list: SIS } : parents(t, l) ? { list: [SIS[0], SIS[1], parents(t, l)] } : FOLK[l].test(t) ? { list: JOKE } : { say: PRIVATE }; return R.why.test(t) ? { say: LOCKED } : null;
 }

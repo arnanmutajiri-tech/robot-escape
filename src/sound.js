@@ -33,6 +33,7 @@ export const sound = {
 // A drum machine for when the robot raps. A new pattern every time.
 let bctx, beatOn;
 export const beat = {
+  get on() { return !!beatOn; },
   prime() { bctx ??= new (window.AudioContext || window.webkitAudioContext)(); bctx.resume(); },
   start(bpm = 92) {
     this.prime(); this.stop(); const c = bctx, g = c.createGain(); g.gain.value = .34; g.connect(c.destination);
