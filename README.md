@@ -67,6 +67,14 @@ With the microphone on, two quick claps start a show: dark, his eyes, light behi
 - A click, a key or a voice stops the introduction. The voice only works where the browser takes his own sound out of the microphone (`echoCancellation: 'all'`).
 - Chrome plays no sound before the first click on a page. Then the show runs with subtitles, and one click starts it again with sound.
 
+### Things he does outside this page
+`src/errands.js`. "Open Gmail", "directions to Musanze", "search YouTube for volleyball drills", "send a WhatsApp message saying I'm on my way", "add volleyball practice to my calendar tomorrow at 5 pm", "ask Claude to explain black holes". All five languages; examples are under Menu.
+- He opens a link that is already filled in. He never sends or saves anything: the visitor presses the last button.
+- After typing or a click the site opens by itself. After a spoken order most browsers want one tap on the gold button, unless the visitor allowed pop-ups for this site.
+- A small card says what he is doing ("Opening Gmail", "Writing your email").
+- "Remember that I parked on level 3", then "where did I park", "what do you remember", "forget everything". Notes stay in the browser (`arnan-notes`, at most 60), are shown but not read out, and never go to the model. Passwords, codes and card numbers are refused.
+- Programs on a computer cannot be opened from a website.
+
 ## Max's skills
 
 The small "Menu" button lists them, with quick orders and the privacy notes; all can be asked for by voice too. The talk screen itself stays clean (Arnan's rule): words, typing box, languages, microphone.

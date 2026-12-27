@@ -12,6 +12,7 @@ import { ROUGH, BARE } from './name.js';
 import { voice } from './voice.js';
 import { offline } from './offline.js';
 import { allow } from './allow.js';
+import { notes as memory, letter, DO, WORDS as W, TRY } from './errands.js';
 import { INTRO, LIST, SKILLS, ASKED } from './intro.js';
 import { hearClaps } from './clap.js';
 import { canTape, listen, hear, caller, wouldAsk } from './tape.js';
@@ -308,7 +309,7 @@ export function initTalk(R) {
     heard.textContent = text; work.hidden = true; if (text) allow.clear();
     if (doubt && spoken !== undefined && !act) { const d = doubt; doubt = ''; if (YES.test(text.replace(/[^\p{L}\p{N}' ]/gu, '').trim())) { choices(); return reply(d, false); } }
     const about = () => ({ out: R.isOut(), playing: playing(), light: kind === 'torch' || R.flood, camera: kind === 'face', timer: !!timerEnd, typed: !spoken, brain: !plainly && think.ready }), a = act ?? answer(text, about(), others); const n = ++busy; ear.held = false;
-    if (!a) return;
+    if (!a) return; job(a.job && (a.job !== 'note' || a.say) ? a.job : { think: think.writes((a.what ?? '').toLowerCase(), language()) ? 'write' : 'think', search: 'song', weather: 'sky' }[a.do], a);
     if (a.miss) { misses = Date.now() - missed < 30000 ? misses + 1 : 1; missed = Date.now(); if (spoken && misses > 2) { ear.until = tape.until = 0; return state(); } } // probably not talking to us
     if (a.lang) { voice.tongue(a.lang); ear.ear = 0; voice.unlock(); voice.load(); tongues(); }
     if (text) topic(a); if (a.g) R.gesture(a.g);
@@ -365,7 +366,7 @@ export function initTalk(R) {
           if (k && !k.miss && !/^(?:think|look)$/.test(k.do ?? '')) return reply(got.heard, spoken, null, k);
           if (!got.say) return reply(got.heard, false);
         }
-        if (got.say) { const s = split(got.say, got.long); if (s.page) page(s.page); line = s.line ?? 'Done. It is on the screen, ready to copy.'; v = s.line ? null : [line]; thought(line, v ?? undefined); break; }
+        if (got.say) { const s = split(got.say, got.long); if (s.page) page(s.page); line = s.line ?? 'Done. It is on the screen, ready to copy.'; v = s.line ? null : [line]; thought(line, v ?? undefined); const post = s.page && letter(a.what, got.say); if (post) choices(outbox(post)); break; }
         if (got.error === 'limit' || got.error === 'slow') { more('Search the web', `https://www.google.com/search?q=${encodeURIComponent(a.what)}`); line = got.error === 'slow' ? 'One moment. You ask faster than I think.' : 'I have done all my deep thinking for today. This one I can only look up.'; break; }
         return reply(text, spoken, others, null, true); // no model: what it would have said on its own
       }
@@ -404,6 +405,17 @@ export function initTalk(R) {
       case 'verse': more(...a.source); break;
       case 'care': more('Find someone to talk to', 'https://findahelpline.com'); break;
       case 'site': { if (offline()) { line = WAITS; v = undefined; break; } const w = window.open(a.url, '_blank'); if (w) w.opener = null; more(`Open ${a.title}`, a.url); if (!w) { line = `${tr(line)} ${tr('Tap here to open it.')}`; v = [a.say, 'Tap here to open it.']; } break; }
+      case 'errand': {
+        if (offline()) { line = WAITS; v = undefined; break; }
+        const l = language(), url = phone && a.app ? a.app : a.url, inApp = url.startsWith('mailto:');
+        if (a.copy) navigator.clipboard?.writeText(a.copy).then(() => job('ready', { about: W.copied[l] })).catch(() => {});
+        // A page may open another one right after a click or a typed order. After a spoken one most browsers want one tap.
+        const win = inApp ? null : window.open(url, '_blank'); if (win) win.opener = null;
+        const name = inApp ? W.app[l] : W.go[l].replace('{x}', a.name); more(name, url, true); if (a.about && a.job !== 'open') page(a.job === 'chat' || a.job === 'mail' || a.job === 'prompt' ? a.about : '');
+        if (!win) { line = `${tr(a.say === DO.open || a.say === DO.find ? '' : a.say)} ${tr('Tap here to open it.')}`.trim(); v = a.say === DO.open || a.say === DO.find ? ['Tap here to open it.'] : [a.say, 'Tap here to open it.']; } job(win ? 'done' : 'ready', a); break;
+      }
+      case 'told': page(a.notes.join('\n')); break;
+      case 'notes': case 'errands': errands(a.do === 'notes'); break;
       case 'help': menu(); break;
       case 'status': [line, v] = await status(); break;
       case 'deaf': ear.stop(); tape.stop(); break;
@@ -414,6 +426,7 @@ export function initTalk(R) {
     }
     if (tune.on && tune.cold() && /play|next|search/.test(a.do) && $('#yt').hidden) { line = 'Click once, and it plays.'; v = null; }
     if (a.first && !quiet) { v = [...a.first, ...(v ?? [line])]; line = `${a.first.map(tr).join(' ')} ${tr(line)}`; } // the greeting got its own answer
+    if (a.do !== 'errand') job(a.job === 'note' ? 'done' : card.hidden ? '' : 'done');
     const mine = await say(line, v ?? undefined, a.own, quiet); if (n !== busy) return;
     if (mine) await then?.();
     if (a.do === 'bye' && !ear.on) show(false);
@@ -450,7 +463,27 @@ export function initTalk(R) {
   let wanted = '';
   const spotify = (what, big) => { wanted = what; $('#sp').href = `https://open.spotify.com/search/${encodeURIComponent(label(what))}`; $('#sp').textContent = big ? 'Play on Spotify' : 'Open in Spotify'; $('#find').classList.toggle('big', !!big); links('sp', big && 'here'); $('#find').hidden = false; };
   $('#here').addEventListener('click', () => { busy++; voice.unlock(); voice.stop(); reply(wanted, false, null, { do: 'search', what: wanted, where: 'youtube' }); });
-  const more = (text, url) => { $('#more').textContent = text; $('#more').href = url; links('more'); $('#find').hidden = false; };
+  const more = (text, url, big) => { const e = $('#more'); e.textContent = text; e.href = url; e.target = url.startsWith('mailto:') ? '_self' : '_blank'; links('more'); $('#find').classList.toggle('big', !!big); $('#find').hidden = false; };
+
+  /* ---------- work outside this page ---------- */
+  // A small card that says what he is doing: "Opening Gmail", "Writing your email". step: a job, 'ready', 'done' or nothing.
+  const card = $('#job'); let folds = 0;
+  function job(step, a = {}) {
+    clearTimeout(folds); const l = language(); if (!step) { card.hidden = true; return; }
+    const over = step === 'done' || step === 'ready'; if (!over) card.lastElementChild.textContent = W.job[step][l].replace('{x}', a.name ?? ''); else if (a.about && step === 'ready' && a.about === W.copied[l]) card.lastElementChild.textContent = a.about;
+    card.hidden = false; card.classList.toggle('over', over); card.firstElementChild.textContent = W[over ? step : 'working'][l]; folds = setTimeout(() => { card.hidden = true; }, step === 'ready' ? 9000 : over ? 3200 : 60000);
+  }
+  // What he wrote can go straight into a mail or a message. The visitor still presses send.
+  function outbox(post) {
+    const l = language(), to = (url, x) => () => { if (x?.copy) navigator.clipboard?.writeText(x.copy).then(() => job('ready', { about: W.copied[l] })).catch(() => {}); if (url.startsWith('mailto:')) location.href = url; else window.open(url, '_blank', 'noopener'); };
+    return post.mail ? [...(phone ? [] : [[W.go[l].replace('{x}', 'Gmail'), to(post.mail.url, post.mail)]]), [W.app[l], to(post.mail.app, post.mail)]] : [[W.go[l].replace('{x}', 'WhatsApp'), to(post.chat.url)]];
+  }
+  // Examples to press, and everything he was asked to remember, each with a button to forget it.
+  function errands(mine) {
+    const l = language(), list = el('div.notes'), fill = () => list.replaceChildren(...(memory.list.length ? memory.list.map((t) => el('div.kept', el('p', t), el('button.opt', { onclick: () => { memory.drop(t); fill(); }, 'aria-label': `${W.drop[l]}: ${t}` }, W.drop[l]))) : [el('p.small', W.nothing[l])])); fill();
+    const tries = [el('h4', W.try[l]), el('div.menu', TRY[l].map((t) => el('button', { onclick: () => { sheet.close(); send(t); } }, el('b', t))))], kept = [el('h4', W.mine[l]), list];
+    sheet.show(mine ? W.mine[l] : W.title[l], [...(mine ? [list, ...tries] : [...tries, ...kept]), el('p.small', W.safe[l])]);
+  }
   // Live weather from Open-Meteo: free, no key, and only the place is sent.
   const SKY = [[1, 'Clear sky.'], [2, 'Partly cloudy.'], [3, 'Cloudy.'], [48, 'Fog.'], [57, 'Light rain.'], [61, 'Light rain.'], [67, 'Rain. Take an umbrella.'], [77, 'Snow. Wear something warm.'], [80, 'Light rain.'], [82, 'Rain. Take an umbrella.'], [86, 'Snow. Wear something warm.'], [99, 'Thunderstorms. Stay inside, like me.']];
   async function weather(a) {
@@ -534,7 +567,7 @@ export function initTalk(R) {
   function show(v, silent) {
     if (R.open === v) return; R.open = v; document.documentElement.classList.toggle('talking', v); chat.inert = !v; open.setAttribute('aria-expanded', v); if (touch) open.textContent = v ? 'Close' : 'Talk to Max';
     if (v) { voice.load(); R.stage(); $('#find').hidden = true; heard.textContent = ''; work.hidden = true; said.textContent = ''; state(); if (!silent) { try { voice.unlock(); } catch { /* no audio */ } greet(); if (!touch) box.focus({ preventScroll: true }); } }
-    else { sheet.close(); busy++; tape.halt(); tape.until = 0; tune.stop(); beat.stop(); saying++; voice.stop(); R.speaking = false; ear.until = 0; ear.perked = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); if (tape.on) tape.soon(); else if (ear.on) careful ? voice.hush(() => ear.open()) : ear.open(); state(); }
+    else { sheet.close(); job(); busy++; tape.halt(); tape.until = 0; tune.stop(); beat.stop(); saying++; voice.stop(); R.speaking = false; ear.until = 0; ear.perked = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); if (tape.on) tape.soon(); else if (ear.on) careful ? voice.hush(() => ear.open()) : ear.open(); state(); }
   }
   open.addEventListener('click', () => show(!R.open)); $('#shut').addEventListener('click', () => show(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && R.open) show(false); });
