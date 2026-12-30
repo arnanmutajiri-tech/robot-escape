@@ -15,6 +15,7 @@ import { SUBJECTS, WISHES, IT, subjects, order, either } from './sense.js';
 import { think } from './think.js';
 import { life, REST } from './life.js';
 import { errand } from './errands.js';
+import { morning } from './day.js';
 import { skills, worry } from './skills.js';
 import { calc, show } from './maths.js';
 export { NAME, CALLED, WAKE };
@@ -535,7 +536,7 @@ export function answer(raw, c, others = []) {
   if (game?.type === 'riddle') { const g = guesses.find((x) => fits(game.r, x) === 'yes'); if (g && !fits(game.r, t)) guesses.unshift(g); } // "a tower" may have been a towel
   { const w = worry(t, lang); if (w) { game = null; skills.end(); return finish({ do: 'care', say: w }, t, c); } }
   if (skills.mode && think.grave(t)) skills.end();
-  if (!game && !skills.mode) { const r = errand(raw.replace(CALLED, ' ').replace(/^[\s,.!，。]+/, ''), lang, think.grave(t) || topic === 'quiet' && Date.now() - since < 9e4); if (r) { ask = ''; return finish({ soft: true, ...r }, t, c); } }
+  if (!game && !skills.mode) { const x = raw.replace(CALLED, ' ').replace(/^[\s,.!，。]+/, ''), grave = think.grave(t) || topic === 'quiet' && Date.now() - since < 9e4, r = morning(x, grave, lang) ?? errand(x, lang, grave); if (r) { ask = ''; return finish({ soft: true, ...r }, t, c); } }
   if (!(game && !skills.named(t, lang)) && (skills.mode || skills.named(t, lang))) { const r = skills.route(t, raw.replace(CALLED, ' ').replace(/^[\s,.!]+/, '').trim(), lang, c.brain); if (r) { game = null; ask = ''; return finish({ soft: true, ...r }, t, c); } }
   // Writing jobs, long questions and "why?" after a thought go to the language model, unless the subject is one we only answer ourselves.
   const asked = raw.replace(CALLED, ' ').replace(/^[\s,.!]+/, '').trim(), calm = c.brain && !game && !think.grave(t) && !(topic === 'quiet' && Date.now() - since < 9e4), ponder = () => finish({ soft: true, do: 'think', what: skills.cooking ? `(I am cooking ${skills.cooking}.) ${asked}` : asked }, t, c);

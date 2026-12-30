@@ -6,7 +6,8 @@ import { sheet, el, initSheet } from './sheet.js';
 import { chef, read, cooking } from './chef.js';
 import { coach } from './coach.js';
 import { together, world, glass } from './together.js';
-import { MENU } from './skilltext.js';
+import { MENU, DAY } from './skilltext.js';
+import { SAY as DAYS, plan, place as home, stamp, write1 } from './day.js';
 import { PACKS } from './lang.js';
 import { ROUGH, BARE } from './name.js';
 import { voice } from './voice.js';
@@ -419,6 +420,8 @@ export function initTalk(R) {
       case 'told': page(a.notes.join('\n')); break;
       case 'notes': case 'errands': errands(a.do === 'notes'); break;
       case 'help': menu(); break;
+      case 'brief': [line, v] = await briefing(); if (n !== busy) return; break;
+      case 'day': today(a.on && a.on !== stamp() ? a.on : undefined); if (!line) { const l = plan.on(a.on ?? stamp()).length; line = l ? DAYS.left[Math.min(l, 6) - 1] : DAYS.free; } break;
       case 'status': [line, v] = await status(); break;
       case 'deaf': ear.stop(); tape.stop(); break;
       case 'escape': ear.sleepy = true; then = () => { release(); show(false); R.escape(); }; break;
@@ -486,16 +489,40 @@ export function initTalk(R) {
     const tries = [el('h4', W.try[l]), el('div.menu', TRY[l].map((t) => el('button', { onclick: () => { sheet.close(); send(t); } }, el('b', t))))], kept = [el('h4', W.mine[l]), list];
     sheet.show(mine ? W.mine[l] : W.title[l], [...(mine ? [list, ...tries] : [...tries, ...kept]), el('p.small', W.safe[l])]);
   }
+  // The day on one page: the weather, the plan and the notes. on: another day, then only its plan.
+  function today(on) {
+    const l = language(), now = stamp(), d = on ?? now, sky = el('div.sky'), rows = el('div.notes'), kept = el('div'), again = () => { fill(); if (d === now) spot(); };
+    const label = (x) => [x.h != null ? `${String(x.h).padStart(2, '0')}:${String(x.m ?? 0).padStart(2, '0')}` : '', x.d ? '' : DAY.daily[l]].filter(Boolean).join(' · ');
+    const fill = () => rows.replaceChildren(...(plan.on(d).length ? plan.on(d).map((x) => el('div.kept.todo', el('button.opt.tick', { 'aria-pressed': String(x.done === d), 'aria-label': `${DAY.done[l]}: ${x.t}`, onclick: (e) => { plan.tick(x, d); const i = [...rows.querySelectorAll('.tick')].indexOf(e.currentTarget); fill(); rows.querySelectorAll('.tick')[i]?.focus(); } }, x.done === d ? '✓' : ''), el('p', label(x) && el('span', label(x)), x.t), el('button.opt', { 'aria-label': `${DAY.drop[l]}: ${x.t}`, onclick: () => { plan.drop([x]); fill(); } }, DAY.drop[l]))) : [el('p.small', DAY.empty[l])]));
+    const put = (t) => { const r = write1(t, d); fill(); if (r?.say) { busy++; voice.unlock(); say(r.say); } }, line = el('input', { type: 'text', maxlength: 120, placeholder: DAY.hint[l], 'aria-label': DAY.add[l], autocomplete: 'off' });
+    const form = el('form.ask', { onsubmit: (e) => { e.preventDefault(); const t = line.value.trim(); line.value = ''; if (t) put(t); } }, line, el('button.act', { type: 'submit' }, DAY.add[l]));
+    const spot = () => {
+      const city = el('input', { type: 'text', maxlength: 60, 'aria-label': DAY.city[l], placeholder: DAY.city[l] }), change = el('form.ask', { hidden: true, onsubmit: async (e) => { e.preventDefault(); const t = city.value.trim(); if (!t) return; let g; try { g = await locate(t); } catch { return void say('I cannot reach the weather right now.'); } if (!g) return void say('I cannot find that place.'); home.set(g); spot(); } }, city, el('button.act', { type: 'submit' }, DAY.save[l]));
+      const big = el('p.big', `${DAY.wait[l]}…`), small = el('p.dim'); page.had = false;
+      sky.replaceChildren(el('h4', home.here.name), big, small, el('button.opt', { onclick: (e) => { e.currentTarget.hidden = true; change.hidden = false; city.focus(); } }, DAY.place[l]), change);
+      page.sky = weather({ place: home.here.name, at: home.here.at, told: ([a, b]) => { page.had = true; big.textContent = a; small.textContent = b; } }).then((r) => { if (!page.had) big.textContent = tr(r[0]); return r; });
+    };
+    const page = { d }; again(); if (memory.list.length) kept.append(el('h4', W.mine[l]), ...memory.list.map((t) => el('p.keepline', t)));
+    sheet.show(d === now ? DAY.hello[l] : DAY.tomorrow[l], [d === now && sky, el('h4', DAY.plan[l]), rows, form, el('p.small', DAY.quick[l]), el('div.opts', DAY.ideas[l].map((t) => el('button.opt', { onclick: () => put(t) }, t))), d === now && memory.list.length > 0 && kept, el('p.small', DAY.safe[l])]);
+    return page;
+  }
+  // What he says with it. The plan itself is only shown: its words stay on this device.
+  async function briefing() {
+    const p = today(), h = new Date().getHours(), hi = `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}.`, who = visitor(), [text, clips] = await p.sky;
+    const all = plan.on(p.d), left = all.filter((x) => x.done !== p.d).length, mine = left ? DAYS.left[Math.min(left, 6) - 1] : all.length ? DAYS.done : DAYS.none, rest = [mine, ...(memory.list.length ? [DAYS.notes] : []), ...(h < 18 && all.length ? [DAYS.bye] : [])];
+    return [`${who ? `${tr(hi).replace(/[.。]$/, '')}, ${who}.` : tr(hi)} ${tr(text)} ${rest.map(tr).join(' ')}`, [hi, ...(clips ?? [text]), ...rest]];
+  }
   // Live weather from Open-Meteo: free, no key, and only the place is sent.
   const SKY = [[1, 'Clear sky.'], [2, 'Partly cloudy.'], [3, 'Cloudy.'], [48, 'Fog.'], [57, 'Light rain.'], [61, 'Light rain.'], [67, 'Rain. Take an umbrella.'], [77, 'Snow. Wear something warm.'], [80, 'Light rain.'], [82, 'Rain. Take an umbrella.'], [86, 'Snow. Wear something warm.'], [99, 'Thunderstorms. Stay inside, like me.']];
+  const get = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout?.(6000) }); if (!r.ok) throw r; return r.json(); };
+  const locate = async (name) => { const g = (await get(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(name)}`)).results?.[0]; return g && { name: g.name, at: [g.latitude, g.longitude] }; };
   async function weather(a) {
-    const get = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout?.(6000) }); if (!r.ok) throw r; return r.json(); };
     try {
       let at = a.at, place = a.place;
-      if (!at) { const g = (await get(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(place)}`)).results?.[0]; if (!g) return ['I cannot find that place.']; at = [g.latitude, g.longitude]; place = g.name; }
-      const w = await get(`https://api.open-meteo.com/v1/forecast?latitude=${at[0]}&longitude=${at[1]}&current=temperature_2m,weather_code&daily=temperature_2m_max,weather_code&timezone=auto&forecast_days=2`);
+      if (!at) { const g = await locate(place); if (!g) return ['I cannot find that place.']; ({ at, name: place } = g); }
+      const w = await get(`https://api.open-meteo.com/v1/forecast?latitude=${at[0]}&longitude=${at[1]}&current=temperature_2m,weather_code&daily=temperature_2m_max,weather_code,precipitation_probability_max&timezone=auto&forecast_days=2`);
       const deg = Math.round(a.tomorrow ? w.daily.temperature_2m_max[1] : w.current.temperature_2m), code = a.tomorrow ? w.daily.weather_code[1] : w.current.weather_code, sky = SKY.find(([c]) => code <= c)?.[1] ?? 'Cloudy.', l = language();
-      more('Weather data by Open-Meteo.com', 'https://open-meteo.com/');
+      if (a.told) a.told([`${deg}°. ${tr(sky)}`, [DAY.top[l].replace('{x}', Math.round(w.daily.temperature_2m_max[0])), w.daily.precipitation_probability_max?.[0] != null && DAY.rain[l].replace('{x}', w.daily.precipitation_probability_max[0])].filter(Boolean).join(' · ')]); else more('Weather data by Open-Meteo.com', 'https://open-meteo.com/');
       if (l !== 'en' && l !== 'fr') return [`${place}${a.tomorrow ? ' +1' : ''}, ${deg}°. ${tr(sky)}`, ['Here it is.', sky]];
       return [`${place}. ${tr(a.tomorrow ? 'Tomorrow, up to' : "It's")} ${deg} ${tr('degrees.')} ${tr(sky)}`, [a.tomorrow ? 'Tomorrow, up to' : "It's", ...spell(deg), 'degrees.', sky]];
     } catch { return ['I cannot reach the weather right now.']; }

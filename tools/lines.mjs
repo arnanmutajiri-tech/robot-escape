@@ -12,7 +12,7 @@ import { UNIT_LINES } from '../src/maths.js';
 import { RECIPES } from '../src/recipes.js';
 import { QUIZ } from '../src/riddles.js';
 const en = [], add = (...a) => en.push(...a);
-for (const f of ['mind.js', 'talk.js', 'talkdata.js', 'riddles.js', 'maths.js', 'personal.js', 'intro.js', 'errands.js', 'skills.js', 'chef.js', 'coach.js', 'together.js', 'rwanda.js', 'slang.js']) for (const row of fs.readFileSync(`src/${f}`, 'utf8').split('\n')) {
+for (const f of ['mind.js', 'talk.js', 'talkdata.js', 'riddles.js', 'maths.js', 'personal.js', 'intro.js', 'errands.js', 'day.js', 'skills.js', 'chef.js', 'coach.js', 'together.js', 'rwanda.js', 'slang.js']) for (const row of fs.readFileSync(`src/${f}`, 'utf8').split('\n')) {
   if (row.trim().startsWith('//')) continue;
   for (const [, , t] of row.matchAll(/(['"])((?:(?!\1)[^\\]|\\.)*?[.?!])\1/g)) if (/^[A-Z0-9]/.test(t) && !t.replace('{N}', '').includes('{') && t.length > 2) add(t.replaceAll("\\'", "'"));
 }
@@ -20,7 +20,7 @@ for (const e of LIFE) add(e.say[0]);  add(REST[0]);
 for (const x of [...[...EVERYDAY, ...FEEL].flatMap((e) => e.say), ...Object.values(OPEN)]) add(x[0]);
 const nums = (n) => Array.from({ length: n }, (_, i) => String(i)), list = (t) => t.split(' ');
 for (const c of Object.keys(NAMED)) add(`${c[0].toUpperCase()}${c.slice(1)}. It suits me.`);
-add('Good morning.', 'Good afternoon.', 'Good evening.', 'Any time.', 'Until next time.', 'Yes?', 'Hello. What do you need?');
+add('degrees.', 'Good morning.', 'Good afternoon.', 'Good evening.', 'Any time.', 'Until next time.', 'Yes?', 'Hello. What do you need?');
 add(...nums(100), ...list("hundred thousand million billion minus point oh o'clock second seconds minute minutes hour hours"), "It's", 'Battery at', 'percent.', 'percent, charging.', 'Tomorrow, up to', 'About', 'x is', 'or', 'times', 'percent', ...UNIT_LINES('en'), 'You got', 'out of 5.', 'A.', 'B.', 'C.');
 for (const n of Object.values(NAMES)) add(`Do you mean ${n},`, `or ${n}?`);
 for (let n = 1; n < 32; n++) add(`the ${n}`);

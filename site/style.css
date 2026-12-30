@@ -213,3 +213,6 @@ footer a{color:inherit;text-decoration:none;display:block;padding:10px 0;margin:
 @keyframes nod{40%{transform:translateY(1vh) scale(1.012)}}@keyframes no{20%{transform:translateX(-.8vw)}50%{transform:translateX(.7vw)}80%{transform:translateX(-.4vw)}}@keyframes bump{35%{transform:scale(1.035)}55%{transform:scale(1.02) translateY(.5vh)}}@keyframes dance{25%{transform:translate(-1vw,.6vh) scale(1.02)}75%{transform:translate(1vw,.6vh) scale(1.02)}}
 .tele #bug{transition:transform .3s linear}
 .tele #crack{bottom:22vh}.tele:not(.out) #bug{display:none}
+/* the morning briefing */
+.in-sheet form.ask>*{margin-top:0}.sky{border-bottom:1px solid #ffffff1f;padding-bottom:20px}.sky>*+*{margin-top:8px}.sky .big{font-size:clamp(26px,2.6vw,38px)}.sky form[hidden]{display:none}.todo p{flex:1}.todo p span{display:block;color:var(--gold);font-size:14px}.in-sheet .tick{width:44px;height:44px;flex:none;padding:0;font-weight:800}
+.tele .in-sheet .sky .big{font-size:5vh}.tele .todo p span{font-size:2.2vh}.tele .in-sheet .tick{width:6.6vh;height:6.6vh}

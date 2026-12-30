@@ -189,6 +189,10 @@ npm install
 npm run build   # bundles src/ into site/js/main.js
 ```
 
+## The morning briefing
+
+"Good morning", "brief me" or "what is my plan today" opens one page with the weather, the plan for the day and what he was asked to remember (`src/day.js`, words in `skilltext.js`). The plan is filled by voice ("my plan today is gym at 7, school at 9"), by typing, or by pressing an idea, which also works with a TV remote. "Add prayer to my plan every day" repeats it. Plan and notes stay in the browser: he shows them, and says only how many things there are, because spoken text of its own would go to the voice server. Only the place goes to Open-Meteo. He never reads emails or accounts.
+
 ## On a television
 
 Everything works with the arrows, OK and Back of the remote (`src/tv.js`), with big text and ready questions to pick (`src/tvdata.js`). A television is recognised by its browser; the address `/tv` always gives this version.

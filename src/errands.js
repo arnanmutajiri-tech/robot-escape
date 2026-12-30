@@ -26,17 +26,17 @@ const SITES = [
 ];
 const ANY = SITES.map(([r]) => r.source).join('|'), whole = (t) => SITES.find(([r]) => new RegExp(`^(?:${r.source})$`).test(t));
 // The same text without accents and capitals, letter for letter, so a piece found here can be cut out of the real words.
-const bare = (t) => [...t.normalize('NFC')].map((c) => { const b = c.normalize('NFD')[0].toLowerCase(); return /['’`-]/.test(c) ? ' ' : b.length === c.length ? b : c; }).join('');
+export const bare = (t) => [...t.normalize('NFC')].map((c) => { const b = c.normalize('NFD')[0].toLowerCase(); return /['’`-]/.test(c) ? ' ' : b.length === c.length ? b : c; }).join('');
 // Where each part begins: older browsers do not say, so there it is looked up, part after part.
 const spots = (() => { try { return !!new RegExp('a', 'd'); } catch { return false; } })();
-function cut(raw, re) {
+export function cut(raw, re) {
   const m = new RegExp(re.source, spots ? 'd' : '').exec(bare(raw)); if (!m) return m; let from = m.index;
   const at = m.indices ?? m.map((x, i) => { if (x === undefined) return; const k = i ? m.input.indexOf(x, from) : m.index; if (i && k >= 0) from = k; return [k, k + x.length]; });
   return m.map((x, i) => x === undefined || at[i][0] < 0 ? undefined : raw.slice(...at[i]).trim());
 }
 const first = (raw, l) => { for (const re of l) { const m = cut(raw, re); if (m) return m; } return null; };
-const up = (t) => t ? t[0].toUpperCase() + t.slice(1) : t, end = (t) => t.replace(/[\s,]*(?:please|for me|s il te pla[iî]t|per favore|nyamuneka)?[\s.,!。！]*$/i, '').trim();
-const PRE = '^(?:(?:please|can you|could you|will you|would you|now|okay|ok|and|then|i want you to|peux tu|tu peux|puoi|ushobora|nyamuneka|请|帮我|你能) ?)*', TAIL = '(?: ?(?:app|application|website|site|page|please|for me|now|right now|s il te plait|per favore|nyamuneka|吧|一下))*$';
+export const up = (t) => t ? t[0].toUpperCase() + t.slice(1) : t, end = (t) => t.replace(/[\s,]*(?:please|for me|s il te pla[iî]t|per favore|nyamuneka)?[\s.,!。！]*$/i, '').trim();
+export const PRE = '^(?:(?:please|can you|could you|will you|would you|now|okay|ok|and|then|i want you to|peux tu|tu peux|puoi|ushobora|nyamuneka|请|帮我|你能) ?)*', TAIL = '(?: ?(?:app|application|website|site|page|please|for me|now|right now|s il te plait|per favore|nyamuneka|吧|一下))*$';
 const OPEN = new RegExp(`${PRE}(?:open(?: up)?|launch|go to|take me to|bring up|pull up|start|ouvre(?: moi)?|ouvrir|lance|va sur|apri(?:mi)?|avvia|vai su|m?fungura|nfungurira|jya kuri|打开|开启|启动) ?(?:my |the |a |an |mon |ma |mes |le |la |les |l |il |lo |i )?(.+?)${TAIL}`);
 const MACHINE = /^(?:calculator|notepad|paint|terminal|(?:my )?files?|file explorer|finder|settings|control panel|task manager|(?:microsoft )?(?:word|excel|power ?point)|photoshop|premiere(?: pro)?|vs ?code|visual studio(?: code)?|steam|blender|calculatrice|parametres|calcolatrice|impostazioni|计算器|设置)$/;
 const LOOK = [
@@ -104,7 +104,7 @@ export const notes = {
   set(l) { mem = l; try { l.length ? localStorage.setItem(KEY, JSON.stringify(l)) : localStorage.removeItem(KEY); } catch { /* private mode: until the page closes */ } },
   add(t) { this.set([...this.list.filter((x) => bare(x) !== bare(t)), t]); }, drop(t) { this.set(this.list.filter((x) => x !== t)); },
 };
-const SECRET = /pass ?word|passcode|\bpin\b|\bcvv\b|card number|credit card|\botp\b|mot de passe|code secret|carte bancaire|ijambo ?banga|umubare w ?ibanga|carta di credito|密码|卡号|验证码|(?:\d[ -]?){12,}/;
+export const SECRET = /pass ?word|passcode|\bpin\b|\bcvv\b|card number|credit card|\botp\b|mot de passe|code secret|carte bancaire|ijambo ?banga|umubare w ?ibanga|carta di credito|密码|卡号|验证码|(?:\d[ -]?){12,}/;
 const KEEP = [/^(?:(?:please|can you|could you|i want you to|max|ok|okay) )*(?:remember|memori[sz]e|note|keep in mind|don t forget)(?: that| this| down)?:? (?!me$|my name|when|the time|to\b|you\b|what|how|who|if|us$|it$|that$|this$)(.+)/, /(?:souviens toi|rappelle toi|retiens|n oublie pas|note)(?: bien)? (?:que |qu |:)(.+)/, /(?:ricordati|ricorda|memorizza|non dimenticare|segnati) (?:che |:)(.+)/, /^(?:.* )?(?:uzirikane|wibuke|zirikana|ibuka) (?:ko |:)(.+)/, /(?:请)?(?:记住|帮我记住|别忘了)[:：，, ]?(.+)/];
 const LIST = /^(?:.* )?what (?:do|did|can) you (?:remember|have in your memory)(?: about me| so far| for me)?$|^what (?:did|have) i (?:tell|told|asked?) you(?: to remember)?$|^(?:show|open|read)(?: me)? (?:your memory|my notes|your notes)$|^what do you know about me$|de quoi (?:tu te souviens|te souviens tu)|qu est ce que tu (?:as )?(?:retiens|retenu)|(?:cosa|che cosa) (?:ricordi|ti ricordi)|(?:wibuka|uribuka) iki|你(?:都)?记(?:得|住)(?:了)?(?:什么|哪些)/;
 const WIPE = /^(?:.* )?(?:forget|delete|erase|clear) (?:everything|all (?:of it|that|my notes|your notes)|my notes|your memory)(?: (?:i told you|about me|you remember))*$|oublie tout|efface (?:tout|ta memoire)|dimentica tutto|cancella tutto|ibagirwa byose|siba byose|忘(?:了|掉)(?:一切|所有|全部)/;
