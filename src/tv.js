@@ -3,7 +3,7 @@
 // computer: for those there is the address /tv.
 import { BOARD, TV as T } from './tvdata.js';
 const nav = globalThis.navigator, ua = nav?.userAgent ?? '', noTouch = !nav?.maxTouchPoints, page = globalThis.location, here = nav?.platform ?? '';
-const asked = page ? /^\/tv\/?$/.test(page.pathname) || /[?&]tv\b(?!=0)/.test(page.search) : false;
+const asked = page ? /^\/tv(?:max)?\/?$/.test(page.pathname) || /[?&]tv\b(?!=0)/.test(page.search) : false;
 // A box or television dressed up as a computer: Linux on a phone's processor or graphics, without touch.
 const maybe = !!page && !/CrOS|iPhone|iPad|Mobile|Windows/.test(ua) && (/Linux/.test(ua) && noTouch || /Android/.test(ua) && screen.width > screen.height);
 const chip = () => { try { const c = document.createElement('canvas').getContext('webgl'), x = c?.getExtension('WEBGL_debug_renderer_info'), n = x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; c?.getExtension('WEBGL_lose_context')?.loseContext(); return !c || /mali|adreno|powervr|videocore|vivante/i.test(n); } catch { return false; } };
@@ -97,7 +97,7 @@ export function initTV(o) {
     if (board.lang !== l()) fill(); document.querySelectorAll('iframe').forEach((f) => { f.tabIndex = -1; });
   }, 250);
   // Speaking only where there really is a microphone.
-  $('#mic').hidden = true; root.classList.add('nomic'); navigator.mediaDevices?.enumerateDevices?.().then((d) => { if (d.some((x) => x.kind === 'audioinput')) { $('#mic').hidden = false; root.classList.remove('nomic'); } }).catch(() => {});
+  $('#mic').hidden = true; root.classList.add('nomic'); setTimeout(() => { navigator.mediaDevices?.enumerateDevices?.().then((d) => { if (d.some((x) => x.kind === 'audioinput')) { $('#mic').hidden = false; root.classList.remove('nomic'); } }).catch(() => {}); }, 4000); // not during the start
   return {
     get follow() { return follow; },
     typed() { follow = []; if (typing) { typing = false; root.classList.remove('tvtype'); focus(first()); } },

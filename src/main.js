@@ -3,7 +3,6 @@ import { WebGLRenderer, Scene, PerspectiveCamera, Mesh, BufferGeometry, BufferAt
 import Lenis from 'lenis';
 import * as S from './shaders.js';
 import { tv, watch } from './tv.js';
-import { startLight } from './light.js';
 import { sound } from './sound.js';
 import { initTalk } from './talk.js';
 import { keep } from './offline.js';
@@ -22,7 +21,8 @@ if (!calm && fine && !tv) root.classList.add('eyes');
 const canvas = $('#stage');
 let gl;
 if (!tv) try { gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch { root.classList.add('flat', 'ready'); }
-if (tv) startLight(); else if (gl) { watch(); start(); } else keep(() => false);
+if (tv) location.replace('/tv'); // televisions have a page of their own (tv.html, tvmax.js)
+else if (gl) { watch(); start(); } else keep(() => false);
 
 async function start() {
   gl.outputColorSpace = LinearSRGBColorSpace; gl.autoClear = false;

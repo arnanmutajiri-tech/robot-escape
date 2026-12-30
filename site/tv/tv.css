@@ -1,0 +1,18 @@
+/* The small television page. Nothing here moves or blends, so a weak television has nothing to work on. */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#04060d;color:#eef1f6;font:400 16px/1.35 Arial,Helvetica,sans-serif;font-size:2.8vh}
+img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+#b{display:none}
+#box{position:absolute;left:5vh;top:5vh;bottom:5vh;width:52vw;max-width:96vh}
+h1{font-size:3vh;letter-spacing:.3vh}
+#you{color:#a9b1c0;font-size:2.3vh;margin-top:6vh;min-height:1.4em}
+#said{font-size:4.6vh;font-weight:700;line-height:1.2;min-height:2.4em;max-height:27vh;overflow:hidden}
+#said.long{font-size:3.3vh}
+#list{margin-top:2.4vh}
+button{font:inherit;font-weight:700;color:#eef1f6;background:#0b0e15;border:.25vh solid #59606f;border-radius:.5vh;padding:1.5vh 2vh;margin:0 1.2vh 1.2vh 0;text-align:left;cursor:pointer}
+#list button{width:46%}
+button.gold{color:#ffb443;border-color:#ffb443}
+#langs button{border-color:transparent;padding:1vh 1.2vh;font-size:2.3vh;font-weight:400}
+#langs button.on{color:#ffb443}
+button:focus,button.at{outline:0;background:#fff;color:#0b0e15;border-color:#fff}
+#note{color:#a9b1c0;font-size:2.1vh;margin-top:.6vh}

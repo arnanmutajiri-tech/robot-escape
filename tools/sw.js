@@ -20,11 +20,14 @@ const fresh = async (r, key) => {
   try { const got = await Promise.race([net, late]); if (got && got.status < 500) return got; } catch { /* offline */ }
   return await saved(key) ?? net;
 };
+// Only a television asks for these, so they are kept when they are first used.
+const TV = /^\/(?:tv|tvmax|tv\/(?!go).+|js\/tvmax\.js|img\/tv\/.+)$/;
+const tele = async (r) => { const x = await fresh(r, r.url); if (x?.status === 200) (await caches.open(CORE)).put(r.url, x.clone()).catch(() => {}); return x; };
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  if (r.mode === 'navigate') { if (u.pathname === '/' || u.pathname === '/tv') e.respondWith(fresh(r, './')); else if (u.pathname === '/about') e.respondWith(fresh(r, 'about')); return; }
+  if (r.mode === 'navigate') { if (u.pathname === '/') e.respondWith(fresh(r, './')); else if (u.pathname === '/about') e.respondWith(fresh(r, 'about')); else if (TV.test(u.pathname)) e.respondWith(tele(r)); return; }
   if (/^\/voice\/.+\.mp3$/.test(u.pathname)) return e.respondWith(recording(r));
-  if (/^\/img\/tv\//.test(u.pathname)) return e.respondWith(fresh(r, r.url).then(async (x) => { if (x?.status === 200) (await caches.open(CORE)).put(r.url, x.clone()).catch(() => {}); return x; })); // only a television asks for these
+  if (TV.test(u.pathname)) return e.respondWith(tele(r));
   if (u.search) return e.respondWith(saved(r).then((x) => x ?? fetch(r))); // the script and the styles: a new version has a new address
   e.respondWith(fresh(r, r.url));
 });

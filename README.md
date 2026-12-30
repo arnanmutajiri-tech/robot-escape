@@ -195,7 +195,11 @@ npm run build   # bundles src/ into site/js/main.js
 
 ## On a television
 
-Everything works with the arrows, OK and Back of the remote (`src/tv.js`), with big text and ready questions to pick (`src/tvdata.js`). A television is recognised by its browser; the address `/tv` always gives this version.
+A television opens a page of its own, `/tv` (`site/tv.html`, `site/tv/`): two pictures, a few buttons and Max's recorded answers, in plain old JavaScript, with nothing that a weak television can choke on. The answers are written by the build (`tools/tvlite.mjs`). "Full Max" there opens `/tvmax` (`src/tvmax.js`, made from `index.html` by the build): the version described below, started in steps. If the television stops, `/tv` says at which step. After one good run it goes straight to the full Max.
+
+`site/tv/go.js` runs first on the normal page. It sends televisions to `/tv`, and also any screen (phones excepted) that loads the page four times within 15 seconds, because some television browsers open a page that crashed again and again.
+
+Everything works with the arrows, OK and Back of the remote (`src/tv.js`), with big text and ready questions to pick (`src/tvdata.js`). A television is recognised by its browser; the address `/tvmax` always gives this version.
 
 Televisions have weak graphics, so there Max is not drawn in 3D. `src/light.js` shows pictures of him that were taken from the real scene. After a change to his looks, take them again: serve `site/` locally, run `node tools/tvshots.mjs http://localhost:PORT/`, then `npm run build`. If the 3D scene freezes a Linux or Android box that was not recognised, its next visits get the light version for a week. `src/old.js` fills in what older television browsers lack.
 

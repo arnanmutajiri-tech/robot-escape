@@ -9,7 +9,9 @@ const $ = (q) => document.querySelector(q), root = document.documentElement, cla
 const TALK = [[825, 287], [964, 285]], HOME = [[571, 285], [709, 284]], EYES = { front: TALK, say: TALK, loud: TALK, left: [[759, 295], [880, 294]], home: HOME, homeleft: [[504, 312], [628, 310]] };
 const PALM = [1030, 385];
 
-export function startLight() {
+// step(name) is called before each part of the start and gives the television time to breathe
+export async function startLight(step = async () => {}) {
+  await step('pictures');
   const old = $('#stage'), box = document.createElement('div'), pics = {}; box.id = 'max'; box.setAttribute('aria-hidden', 'true'); old.after(box); old.remove();
   const body = document.createElement('div'), eyes = [0, 1].map(() => document.createElement('i')), veil = document.createElement('b'); body.className = 'body'; veil.className = 'veil'; box.append(body, veil);
   const get = (n) => pics[n] ??= new Promise((y) => { const im = new Image(); im.alt = ''; im.onload = () => { body.insertBefore(im, eyes[0]); y(im); }; im.onerror = () => { delete pics[n]; y(null); }; im.src = `img/tv/${n}.webp`; });
@@ -84,8 +86,8 @@ export function startLight() {
   palm.addEventListener('click', crack);
   let heard = false; for (const n of ['pointerup', 'click', 'keydown']) addEventListener(n, () => { sound.start(); voice.loudly(); if (!heard) { heard = true; if (!out && at() === 0 && !show) sound.wake(); } }, true);
   if (location.hash === '#step') window.robot = { R, step() {} };
-  get('home').then(() => { root.classList.add('ready'); draw(); });
-  initTalk(R); keep(() => R.open || scrollY > 40); setTimeout(() => voice.pack(), 6000);
+  await get('home'); await step('talking'); initTalk(R); draw(); await step('screen'); root.classList.add('ready');
+  await step('offline'); keep(() => R.open || scrollY > 40); await step('voice'); setTimeout(() => voice.pack(), 6000);
   // the rest one after the other, the talk screen first
   (async () => { for (const n of ['front', 'say', 'left', 'loud', 'blink', 'homeleft', 'reach', 'crack', 'crack2', 'crack3', 'out', 'homeblink']) { if (n === 'loud') { loud ??= { on: false }; const im = await get(n); loud.im = im; if (im) im.className = 'loud'; } else await get(n); await new Promise((y) => setTimeout(y, 150)); } })();
 }

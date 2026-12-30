@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "A robot stuck behind your screen",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --target=chrome70 --format=iife --outfile=site/js/main.js --legal-comments=linked && node tools/bust.mjs"
+    "build": "esbuild src/main.js src/tvmax.js --bundle --minify --target=chrome70 --format=iife --outdir=site/js --legal-comments=linked && esbuild tools/tvlite.mjs --bundle --platform=node --format=esm --log-level=error --outfile=node_modules/.tvlite.mjs && node node_modules/.tvlite.mjs && node tools/bust.mjs"
   },
   "author": "",
   "license": "ISC",
