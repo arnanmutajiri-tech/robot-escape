@@ -75,6 +75,9 @@ With the microphone on, two quick claps start a show: dark, his eyes, light behi
 - "Remember that I parked on level 3", then "where did I park", "what do you remember", "forget everything". Notes stay in the browser (`arnan-notes`, at most 60), are shown but not read out, and never go to the model. Passwords, codes and card numbers are refused.
 - Programs on a computer cannot be opened from a website.
 
+### Finding it on Google
+`site/about.html` is a plain page Google can read, linked at the end of the Menu. When Max learns something new, update its list. `site/robots.txt`, `site/sitemap.xml` (change `lastmod`) and the title, description and structured data in `site/index.html` belong to this too. A `google-site-verification` line in `index.html`, once added, must stay.
+
 ## Max's skills
 
 The small "Menu" button lists them, with quick orders and the privacy notes; all can be asked for by voice too. The talk screen itself stays clean (Arnan's rule): words, typing box, languages, microphone.

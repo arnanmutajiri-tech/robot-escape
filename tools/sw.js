@@ -22,7 +22,7 @@ const fresh = async (r, key) => {
 };
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  if (r.mode === 'navigate') { if (u.pathname === '/') e.respondWith(fresh(r, './')); return; }
+  if (r.mode === 'navigate') { if (u.pathname === '/') e.respondWith(fresh(r, './')); else if (u.pathname === '/about') e.respondWith(fresh(r, 'about')); return; }
   if (/^\/voice\/.+\.mp3$/.test(u.pathname)) return e.respondWith(recording(r));
   if (u.search) return e.respondWith(saved(r).then((x) => x ?? fetch(r))); // the script and the styles: a new version has a new address
   e.respondWith(fresh(r, r.url));

@@ -1,7 +1,7 @@
 // Keeps ÉVEIL working without internet after one visit. tools/bust.mjs fills in FILES and VERSION and writes site/sw.js.
 // The page itself always comes from the network when there is one, so nobody stays on an old version; the saved copy
 // is one complete set, exchanged as a whole. Voice recordings have their content in their name and are kept between versions.
-const VERSION = 'b4863a07', FILES = ["./","style.css?v=34e9cefc","js/main.js?v=afdb0ac5","favicon.svg","manifest.webmanifest","js/ear.js","fonts/anybody.woff2","voice/index.json","img/body.webp","img/cables.webp","img/hand-fist.webp","img/hand-open.webp","img/hand.bin","img/head-down.webp","img/head-front.webp","img/head-left.webp","img/head-right.webp","img/head.bin"], CORE = `eveil-${VERSION}`, VOICE = 'eveil-voice', SLOW = 5000;
+const VERSION = '921e83b2', FILES = ["./","style.css?v=34e9cefc","js/main.js?v=c2e1a69f","about","about.css","favicon.svg","manifest.webmanifest","js/ear.js","fonts/anybody.woff2","voice/index.json","img/body.webp","img/cables.webp","img/hand-fist.webp","img/hand-open.webp","img/hand.bin","img/head-down.webp","img/head-front.webp","img/head-left.webp","img/head-right.webp","img/head.bin","img/share.jpg","img/working.jpg"], CORE = `eveil-${VERSION}`, VOICE = 'eveil-voice', SLOW = 5000;
 const saved = (r) => caches.open(CORE).then((c) => c.match(r));
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CORE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -22,7 +22,7 @@ const fresh = async (r, key) => {
 };
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  if (r.mode === 'navigate') { if (u.pathname === '/') e.respondWith(fresh(r, './')); return; }
+  if (r.mode === 'navigate') { if (u.pathname === '/') e.respondWith(fresh(r, './')); else if (u.pathname === '/about') e.respondWith(fresh(r, 'about')); return; }
   if (/^\/voice\/.+\.mp3$/.test(u.pathname)) return e.respondWith(recording(r));
   if (u.search) return e.respondWith(saved(r).then((x) => x ?? fetch(r))); // the script and the styles: a new version has a new address
   e.respondWith(fresh(r, r.url));

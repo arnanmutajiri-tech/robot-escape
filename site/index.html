@@ -3,12 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ÉVEIL</title>
-<meta name="description" content="A robot is stuck behind your screen. It can see your cursor, and it wants out.">
+<title>ÉVEIL: talk to Max, the robot behind your screen</title>
+<meta name="description" content="ÉVEIL is a free talking robot in your browser. Say “Hey Max” and he answers out loud, plays music, opens sites and helps you write, in five languages.">
+<link rel="canonical" href="https://robot-escape.vercel.app/">
 <meta name="theme-color" content="#050609">
-<meta property="og:title" content="ÉVEIL">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ÉVEIL">
+<meta property="og:url" content="https://robot-escape.vercel.app/">
+<meta property="og:title" content="ÉVEIL: talk to Max, the robot behind your screen">
 <meta property="og:description" content="A robot is stuck behind your screen. It can see your cursor, and it wants out.">
 <meta property="og:image" content="https://robot-escape.vercel.app/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Max, a dark metal robot with glowing eyes, puts his hands on the glass">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,9 +24,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ÉVEIL">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"ÉVEIL","alternateName":["EVEIL","Éveil Max","Max the talking robot","robot-escape.vercel.app"],"url":"https://robot-escape.vercel.app/"},{"@type":"WebApplication","name":"ÉVEIL","url":"https://robot-escape.vercel.app/","image":"https://robot-escape.vercel.app/img/share.jpg","description":"A free talking robot called Max who lives behind your screen and answers you out loud.","applicationCategory":"EntertainmentApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript and WebGL","inLanguage":["en","rw","fr","it","zh"],"author":{"@type":"Person","name":"Arnan","url":"https://arnan-portfolio-phi.vercel.app/"},"offers":{"@type":"Offer","price":"0","priceCurrency":"RWF"}}]}</script>
 <link rel="preload" href="fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=34e9cefc">
-<script src="js/main.js?v=afdb0ac5" defer></script>
+<script src="js/main.js?v=c2e1a69f" defer></script>
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
@@ -91,6 +99,7 @@
     <button type="button" data-say="quiz">Quiz</button><button type="button" data-say="tell me a Bible verse for today">Bible verse</button><button type="button" data-say="rock paper scissors">Rock paper scissors</button><button type="button" data-say="tell me about Rwanda">About Rwanda</button><button type="button" data-say="show me your car site">Arnan's car website</button><button type="button" data-say="rap for me">Rap for me</button><button type="button" data-say="tell me a joke">Tell me a joke</button><button type="button" data-say="play Rwandan music">Play Rwandan music</button><button type="button" data-say="what time is it">What time is it?</button><button type="button" data-say="set a timer for 5 minutes">Set a timer for 5 minutes</button><button type="button" data-say="what is 12 times 8">What is 12 times 8?</button><button type="button" data-say="make your eyes red">Make your eyes red</button><button type="button" data-say="status report">Status report</button><button type="button" data-say="knock">Knock</button><button type="button" data-say="wink">Wink</button><button type="button" data-say="who made you">Who made you?</button>
   </div>
   <details id="privacy"><summary>Microphone and privacy</summary><p>Once you turn it on, the microphone waits for its name whenever this page is in front, and a "Mic on" sign shows. Your browser may send the sound to Google or Apple to turn it into text. On an iPhone, and in browsers that cannot do that, what you say goes to Cloudflare as a short recording instead, and nothing is kept here. Your name and language stay on this device. Songs come from <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube</a>, which gets the song you ask for (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy</a>). Questions Max can't answer by himself go, without your name, to a language model at <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare</a>. It can be wrong, so check what matters. New sentences get Max's voice on this site's own server, without your name, and are not kept. What you teach Max is stored only when you send it, and Arnan reads it before anyone else can. For his diary Max counts topics, like music or maths, and never keeps your words. The coach, the message in the glass and what you ask Max to remember stay on this device. When he opens another site for you, that site gets what he filled in.</p></details>
+  <a id="about" class="lnk" href="/about">About Max</a>
 </div>
 
 <section id="sheet" role="dialog" aria-labelledby="sheet-title" hidden>

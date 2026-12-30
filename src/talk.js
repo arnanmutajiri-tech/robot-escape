@@ -456,8 +456,8 @@ export function initTalk(R) {
   // Two or more ways on, as buttons. They can also be said.
   function choices(l) { const box = $('#pick'); box.hidden = !l?.length; box.replaceChildren(...(l ?? []).map(([t, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', () => { busy++; voice.unlock(); voice.stop(); f(); }); return b; })); chat.classList.toggle('picking', !!l?.length);  if (whole) place(); }
   // Everything he is good at, a few quick orders and the notes on privacy: behind one button, so the screen stays free for the words.
-  const chips = $('#chips'), notes = $('#privacy');
-  function menu() { const l = language(); notes.open = false; sheet.show(MENU.title[l], [el('div.menu', MENU.list.map((m) => el('button', { onclick: () => { sheet.close(); send(m.say[l] ?? m.say.en); } }, el('b', m.name[l]), el('span', m.what[l])))), chips, notes]); }
+  const chips = $('#chips'), notes = $('#privacy'), about = $('#about');
+  function menu() { const l = language(); notes.open = false; sheet.show(MENU.title[l], [el('div.menu', MENU.list.map((m) => el('button', { onclick: () => { sheet.close(); send(m.say[l] ?? m.say.en); } }, el('b', m.name[l]), el('span', m.what[l])))), chips, notes, about]); }
   $('#menu').addEventListener('click', menu);
   initSheet(() => mic.click());
   let wanted = '';
