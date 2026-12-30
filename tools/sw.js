@@ -22,8 +22,9 @@ const fresh = async (r, key) => {
 };
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  if (r.mode === 'navigate') { if (u.pathname === '/') e.respondWith(fresh(r, './')); else if (u.pathname === '/about') e.respondWith(fresh(r, 'about')); return; }
+  if (r.mode === 'navigate') { if (u.pathname === '/' || u.pathname === '/tv') e.respondWith(fresh(r, './')); else if (u.pathname === '/about') e.respondWith(fresh(r, 'about')); return; }
   if (/^\/voice\/.+\.mp3$/.test(u.pathname)) return e.respondWith(recording(r));
+  if (/^\/img\/tv\//.test(u.pathname)) return e.respondWith(fresh(r, r.url).then(async (x) => { if (x?.status === 200) (await caches.open(CORE)).put(r.url, x.clone()).catch(() => {}); return x; })); // only a television asks for these
   if (u.search) return e.respondWith(saved(r).then((x) => x ?? fetch(r))); // the script and the styles: a new version has a new address
   e.respondWith(fresh(r, r.url));
 });

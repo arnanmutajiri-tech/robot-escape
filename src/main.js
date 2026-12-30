@@ -1,6 +1,9 @@
+import './old.js';
 import { WebGLRenderer, Scene, PerspectiveCamera, Mesh, BufferGeometry, BufferAttribute, ShaderMaterial, PlaneGeometry, Texture, WebGLRenderTarget, Points, Group, Vector2, Color, LinearSRGBColorSpace, NoColorSpace, LinearMipmapLinearFilter, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, DoubleSide, ColorManagement } from 'three';
 import Lenis from 'lenis';
 import * as S from './shaders.js';
+import { tv, watch } from './tv.js';
+import { startLight } from './light.js';
 import { sound } from './sound.js';
 import { initTalk } from './talk.js';
 import { keep } from './offline.js';
@@ -14,12 +17,12 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
-if (!calm && fine) root.classList.add('eyes');
+if (!calm && fine && !tv) root.classList.add('eyes');
 
 const canvas = $('#stage');
 let gl;
-try { gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch { root.classList.add('flat', 'ready'); }
-if (gl) start(); else keep(() => false);
+if (!tv) try { gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch { root.classList.add('flat', 'ready'); }
+if (tv) startLight(); else if (gl) { watch(); start(); } else keep(() => false);
 
 async function start() {
   gl.outputColorSpace = LinearSRGBColorSpace; gl.autoClear = false;
@@ -356,7 +359,7 @@ async function start() {
   }
 
   let last = 0, slow = 0, frames = 0, run = true;
-  if (location.hash === '#step') { window.robot = { step, ptr, g, R, setNow: (x, y) => { ptr.x = x; ptr.y = y; ptr.at = now; ptr.cx = (x / asp + .5) * W; ptr.cy = (.5 - y) * H; }, grab, tap, get now() { return now; } }; run = false; }
+  if (location.hash === '#step') { window.robot = { step, ptr, g, R, shut: (dt) => { blink = now + dt + .09; }, setNow: (x, y) => { ptr.x = x; ptr.y = y; ptr.at = now; ptr.cx = (x / asp + .5) * W; ptr.cy = (.5 - y) * H; }, grab, tap, get now() { return now; } }; run = false; }
   initTalk(R); keep(() => R.open || scrollY > 40); setTimeout(() => voice.pack(), 3000); if (window.robot) window.robot.R = R;
   root.classList.add('ready');
   function tick(t) {

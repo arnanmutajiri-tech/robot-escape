@@ -27,7 +27,13 @@ const SITES = [
 const ANY = SITES.map(([r]) => r.source).join('|'), whole = (t) => SITES.find(([r]) => new RegExp(`^(?:${r.source})$`).test(t));
 // The same text without accents and capitals, letter for letter, so a piece found here can be cut out of the real words.
 const bare = (t) => [...t.normalize('NFC')].map((c) => { const b = c.normalize('NFD')[0].toLowerCase(); return /['’`-]/.test(c) ? ' ' : b.length === c.length ? b : c; }).join('');
-function cut(raw, re) { const m = new RegExp(re.source, 'd').exec(bare(raw)); return m && m.map((x, i) => x === undefined ? undefined : raw.slice(...m.indices[i]).trim()); }
+// Where each part begins: older browsers do not say, so there it is looked up, part after part.
+const spots = (() => { try { return !!new RegExp('a', 'd'); } catch { return false; } })();
+function cut(raw, re) {
+  const m = new RegExp(re.source, spots ? 'd' : '').exec(bare(raw)); if (!m) return m; let from = m.index;
+  const at = m.indices ?? m.map((x, i) => { if (x === undefined) return; const k = i ? m.input.indexOf(x, from) : m.index; if (i && k >= 0) from = k; return [k, k + x.length]; });
+  return m.map((x, i) => x === undefined || at[i][0] < 0 ? undefined : raw.slice(...at[i]).trim());
+}
 const first = (raw, l) => { for (const re of l) { const m = cut(raw, re); if (m) return m; } return null; };
 const up = (t) => t ? t[0].toUpperCase() + t.slice(1) : t, end = (t) => t.replace(/[\s,]*(?:please|for me|s il te pla[iî]t|per favore|nyamuneka)?[\s.,!。！]*$/i, '').trim();
 const PRE = '^(?:(?:please|can you|could you|will you|would you|now|okay|ok|and|then|i want you to|peux tu|tu peux|puoi|ushobora|nyamuneka|请|帮我|你能) ?)*', TAIL = '(?: ?(?:app|application|website|site|page|please|for me|now|right now|s il te plait|per favore|nyamuneka|吧|一下))*$';

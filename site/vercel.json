@@ -86,5 +86,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/tv",
+      "destination": "/"
+    }
   ]
 }

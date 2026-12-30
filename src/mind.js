@@ -1,4 +1,5 @@
 // What the robot understands and what it says. Everything here runs in the browser.
+import { tv } from './tv.js';
 import { styleOf, find } from './music.js';
 import { NAME, FULL, named as nm, CALLED, WAKE, HEYLOOSE } from './name.js';
 import * as T from './talkdata.js';
@@ -580,5 +581,6 @@ export const thought = (say, v) => { said = { say, v }; };
 export function welcome(out) {
   if (out) return { say: 'You called? I am right here.' };
   if (who) return { say: `${tr('Welcome back.').replace(/[.。]$/, '')}, ${who}. ${tr('What do you need?')}`, v: ['Welcome back.', 'What do you need?'] };
+  if (tv) return { say: "I'm {N}. I live behind this glass." }; // a remote cannot type a name
   ask = 'name'; return { say: `${tr("I'm {N}.")} ${tr('What is your name?')}`, v: ["I'm {N}.", 'What is your name?'] };
 }

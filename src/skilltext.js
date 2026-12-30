@@ -1,5 +1,6 @@
 // The words in the panels, in every language. Spoken lines are in the language files.
 import { MENU_ITEM } from './errands.js';
+import { tv } from './tv.js';
 const w = (en, fr, it, rw, zh) => ({ en, fr, it, rw, zh });
 import { ENTRIES } from './togethertext.js';
 export const MENU = {
@@ -22,7 +23,7 @@ export const CHEF = {
   free: w('A language model wrote this recipe and nobody has checked it. Cook meat, eggs and beans all the way through.', 'Un modèle de langage a écrit cette recette et personne ne l’a vérifiée. Cuis bien la viande, les œufs et les haricots.', 'Questa ricetta l’ha scritta un modello linguistico e nessuno l’ha controllata. Cuoci bene carne, uova e fagioli.', 'Ubu buryo bwo guteka bwanditswe na porogaramu, nta muntu wabugenzuye. Teka neza inyama, amagi n’ibishyimbo bishye.', '这份食谱由语言模型写成，没有人核对过。肉、蛋和豆子一定要煮熟。'),
 };
 MENU.list.unshift({ say: w('i want to cook', 'je veux cuisiner', 'voglio cucinare', 'ndashaka guteka', '我想做饭'), name: w('Chef Max', 'Chef Max', 'Chef Max', 'Max umutetsi', '大厨Max'), what: w('First time cooking? One step at a time, with a timer. From a boiled egg to isombe.', 'Première fois en cuisine ? Une étape à la fois, avec un minuteur. De l’œuf dur à l’isombe.', 'Prima volta ai fornelli? Un passo alla volta, con il timer. Dall’uovo sodo all’isombe.', 'Ni ubwa mbere uteka? Intambwe ku yindi, n’isaha ikwibutsa. Kuva ku igi kugeza ku isombe.', '第一次做饭？一步一步来，还有计时器。从煮鸡蛋到isombe。') });
-MENU.list.unshift(MENU_ITEM);
+if (!tv) MENU.list.unshift(MENU_ITEM); // mail and messages are for a phone or a computer
 export const COACH = {
   title: w('Your coach', 'Ton coach', 'Il tuo coach', 'Umutoza wawe', '你的教练'), yours: w('Your plan', 'Ton programme', 'Il tuo piano', 'Gahunda yawe', '你的计划'),
   age: w('Age', 'Âge', 'Età', 'Imyaka', '年龄'), cm: w('Height in cm', 'Taille en cm', 'Altezza in cm', 'Uburebure muri cm', '身高（厘米）'), kg: w('Weight in kg', 'Poids en kg', 'Peso in kg', 'Ibiro muri kg', '体重（公斤）'),

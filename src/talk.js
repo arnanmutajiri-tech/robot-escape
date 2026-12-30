@@ -17,11 +17,12 @@ import { INTRO, LIST, SKILLS, ASKED } from './intro.js';
 import { hearClaps } from './clap.js';
 import { canTape, listen, hear, caller, wouldAsk } from './tape.js';
 import { sound, beat } from './sound.js';
+import { tv, initTV } from './tv.js';
 import { player, find, label, lookup, styleOf } from './music.js';
 const $ = (q) => document.querySelector(q);
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const touch = matchMedia('(pointer:coarse)').matches;
+const touch = !tv && matchMedia('(pointer:coarse)').matches;
 
 // Short lines, so the music starts quickly. The title is on the player.
 const STYLES = { '': 'Something good. Coming up.', rap: 'Rap. Coming up.', afrobeats: 'Afrobeats. Coming up.', amapiano: 'Amapiano. Coming up.', rwandan: 'Rwandan music. Coming up.', gospel: 'Gospel. Coming up.', pop: 'Pop. Coming up.', 'R and B': 'R and B. Coming up.', reggae: 'Reggae. Coming up.', rock: 'Rock. Coming up.', chill: 'Something calm. Coming up.' };
@@ -32,6 +33,7 @@ const THINKING = ['Let me think.', 'Give me a second.', 'Good question. One mome
 
 export function initTalk(R) {
   const chat = $('#chat'), said = $('#said'), heard = $('#heard'), sign = $('#sign'), mic = $('#mic'), form = $('#ask'), box = $('#line'), open = $('#talk'), lens = $('#lens'), video = $('#lens video'), over = $('#lens canvas'), still = $('#lens img'), work = $('#work'), mute = $('#mute');
+  let remote = null; // on a television (tv.js)
   let loud = 75, muted = false, saying = 0, stream = null, kind = '', timer = 0, timerEnd = 0, shot = null, busy = 0;
   const tune = player($('#tune'), $('#song'), $('#tap'));
   voice.hide(visitor);
@@ -74,7 +76,7 @@ export function initTalk(R) {
   // The visitor allows the microphone once. After that it waits for its name whenever the page is in front.
   // iPhones on iOS 27 go deaf if a session is cut short or started cold (WebKit bug 321436), so there each
   // session starts right after a spoken phrase and is left to end by itself.
-  const ios = +(navigator.userAgent.match(/Version\/(\d+)/)?.[1] ?? 99), careful = apple && ios > 26, android = /Android/.test(navigator.userAgent), phone = apple || android;
+  const ios = +(navigator.userAgent.match(/Version\/(\d+)/)?.[1] ?? 99), careful = apple && ios > 26, android = !tv && /Android/.test(navigator.userAgent), phone = apple || android;
   // Chrome on a computer can listen to a cleaned-up microphone (from version 135), so a song played here does not drown the name.
   let clean = !phone && +(navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? 0) >= 135 && !/Edg\//.test(navigator.userAgent);
   const KEY = 'arnan-mic', keep = (v) => { try { v ? localStorage.setItem(KEY, '1') : localStorage.removeItem(KEY); } catch { /* private mode */ } }, kept = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
@@ -304,7 +306,7 @@ export function initTalk(R) {
   let missed = 0, misses = 0, doubt = ''; // doubt: what he thinks was meant, while he waits for a yes
   const YES = /^(?:yes|yeah|yep|yup|sure|correct|exactly|right|that'?s (?:it|right)|oui|ouais|exact|s[iì]|esatto|giusto|yego|ego|是|是的|对|对的)\b.{0,12}$|^(?:是|对)/i;
   async function reply(text, spoken, others, act, plainly) {
-    if (intro.can && !act && ASKED.test(text)) return intro.start();
+    if ((intro.can || remote) && !act && ASKED.test(text)) return intro.start();
     if (spoken) { text = serious(text); others = others?.map(serious); }
     heard.textContent = text; work.hidden = true; if (text) allow.clear();
     if (doubt && spoken !== undefined && !act) { const d = doubt; doubt = ''; if (YES.test(text.replace(/[^\p{L}\p{N}' ]/gu, '').trim())) { choices(); return reply(d, false); } }
@@ -318,7 +320,7 @@ export function initTalk(R) {
     const blank = plainly && a.miss && offline();
     let line = blank ? WAITS : a.say, v = blank ? undefined : a.v, then, quiet = false;
     const begin = (s) => { release(); quiet = apple; ear.sleepy = true; if (careful && ear.on) ear.stop(false); tape.halt(); tape.until = 0; Array.isArray(s) ? tune.found(s) : tune.start(s); };
-    $('#find').hidden = true; $('#find').classList.remove('big'); links(); page(); choices();
+    $('#find').hidden = true; $('#find').classList.remove('big'); links(); page(); if (!remote?.follow.length) choices();
     switch (a.do) {
       case 'play': { if (offline()) { line = NO_MUSIC; break; } begin(tune.pick(a.style)); line = STYLES[a.style ?? '']; if (phone && a.where !== 'youtube') spotify(a.style ? `${a.style} music` : 'top hits'); break; }
       case 'next': if (playing()) { tune.next(); line = 'Next one.'; quiet = apple; ear.sleepy = true; } else line = 'Next what? Ask me to play something first.'; break;
@@ -427,7 +429,7 @@ export function initTalk(R) {
     if (tune.on && tune.cold() && /play|next|search/.test(a.do) && $('#yt').hidden) { line = 'Click once, and it plays.'; v = null; }
     if (a.first && !quiet) { v = [...a.first, ...(v ?? [line])]; line = `${a.first.map(tr).join(' ')} ${tr(line)}`; } // the greeting got its own answer
     if (a.do !== 'errand') job(a.job === 'note' ? 'done' : card.hidden ? '' : 'done');
-    const mine = await say(line, v ?? undefined, a.own, quiet); if (n !== busy) return;
+    remote?.offer(); const mine = await say(line, v ?? undefined, a.own, quiet); if (n !== busy) return;
     if (mine) await then?.();
     if (a.do === 'bye' && !ear.on) show(false);
   }
@@ -502,7 +504,7 @@ export function initTalk(R) {
   const tongues = () => { const l = language(); for (const b of document.querySelectorAll('#langs button')) b.setAttribute('aria-pressed', b.dataset.to === l); };
   $('#langs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.to !== language()) send(`speak ${b.dataset.name}`); });
   voice.tongue(language()); tongues();
-  const send = (t) => { if (!t.trim()) return; busy++; voice.unlock(); voice.stop(); reply(t.trim()); };
+  const send = (t, picked) => { if (!t.trim()) return; if (!picked) remote?.typed(); busy++; voice.unlock(); voice.stop(); reply(t.trim()); };
   form.addEventListener('submit', (e) => { e.preventDefault(); const t = box.value; box.value = ''; if (touch) box.blur(); send(t); });
   chips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; sheet.close(); if (b.dataset.say) send(b.dataset.say); });
   function ring() { if (R.speaking) return void setTimeout(ring, 400); timerEnd = 0; R.gesture('nod'); R.flash(); navigator.vibrate?.([200, 100, 200]); if (!R.open) show(true, true); if (careful && ear.rec) { said.textContent = $('#live').textContent = tr("Time's up."); } else say("Time's up."); }
@@ -566,7 +568,7 @@ export function initTalk(R) {
   let freed = false; world.load().then(() => { R.hurt = world.part; }); addEventListener('pagehide', () => world.leave());
   function show(v, silent) {
     if (R.open === v) return; R.open = v; document.documentElement.classList.toggle('talking', v); chat.inert = !v; open.setAttribute('aria-expanded', v); if (touch) open.textContent = v ? 'Close' : 'Talk to Max';
-    if (v) { voice.load(); R.stage(); $('#find').hidden = true; heard.textContent = ''; work.hidden = true; said.textContent = ''; state(); if (!silent) { try { voice.unlock(); } catch { /* no audio */ } greet(); if (!touch) box.focus({ preventScroll: true }); } }
+    if (v) { voice.load(); R.stage(); $('#find').hidden = true; heard.textContent = ''; work.hidden = true; said.textContent = ''; state(); if (!silent) { try { voice.unlock(); } catch { /* no audio */ } greet(); if (!touch && !tv) box.focus({ preventScroll: true }); } }
     else { sheet.close(); job(); busy++; tape.halt(); tape.until = 0; tune.stop(); beat.stop(); saying++; voice.stop(); R.speaking = false; ear.until = 0; ear.perked = false; release(); if (chat.contains(document.activeElement)) open.focus({ preventScroll: true }); if (tape.on) tape.soon(); else if (ear.on) careful ? voice.hush(() => ear.open()) : ear.open(); state(); }
   }
   open.addEventListener('click', () => show(!R.open)); $('#shut').addEventListener('click', () => show(false));
@@ -580,7 +582,7 @@ export function initTalk(R) {
   // Only on a computer; phones stay as they are. The claps are heard while the microphone is on, and never over a song.
   const list = $('#skills'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   Object.assign(intro, {
-    can: !phone && !touch && canTape, on: 0, loud: 0,
+    can: !phone && !touch && !tv && canTape, on: 0, loud: 0,
     async start() {
       if (this.on) return; show(false); const n = this.on = ++busy, mine = () => n === busy && n === this.on;
       ear.held = true; ear.pause(); tape.halt(); saying++; voice.stop(); R.speaking = false; choices(); links(); page(); sheet.close();
@@ -627,5 +629,6 @@ export function initTalk(R) {
     // Somebody who allowed the microphone before finds him asleep, ready for the clap.
     if (kept() && !scrollY) { let tries = 0; const on = setInterval(() => { if (ear.on || tape.on) { if (!R.open && !intro.on && performance.now() - busyAt > 900) R.sleep(); } else if (++tries < 40) return; clearInterval(on); }, 100); }
   }
+  remote = initTV({ R, goTo: R.goTo, tap: R.tap, look: (x, y) => R.look(x, y), sheet, show, say: send, end: () => skills.end(), choices, language });
   R.close = () => show(false); state(); resume();
 }

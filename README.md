@@ -189,6 +189,12 @@ npm install
 npm run build   # bundles src/ into site/js/main.js
 ```
 
+## On a television
+
+Everything works with the arrows, OK and Back of the remote (`src/tv.js`), with big text and ready questions to pick (`src/tvdata.js`). A television is recognised by its browser; the address `/tv` always gives this version.
+
+Televisions have weak graphics, so there Max is not drawn in 3D. `src/light.js` shows pictures of him that were taken from the real scene. After a change to his looks, take them again: serve `site/` locally, run `node tools/tvshots.mjs http://localhost:PORT/`, then `npm run build`. If the 3D scene freezes a Linux or Android box that was not recognised, its next visits get the light version for a week. `src/old.js` fills in what older television browsers lack.
+
 ## On a phone
 - Portrait and landscape have their own sizes at the end of `site/style.css` (`pointer: coarse`): buttons of 44 px, one Close button at the top, and the talk screen lifts above the keyboard (`lift` in `src/talk.js`).
 - Max has his own recorded voice on iPhones too, also with the ringer switched off (`loudly` in `src/voice.js`).

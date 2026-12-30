@@ -2,6 +2,7 @@
 // and Android phone and starts at once. New sentences are spoken by the same voice on the site's own server
 // (site/api/voice.py), one sentence at a time; the device's voice only steps in when that is out of reach. iPhones too: talk.js lets the phone say one silent
 // letter before it listens again, because there the browser only keeps hearing after its own speech (WebKit bug 321436).
+import { tv } from './tv.js';
 import { offline, kept } from './offline.js';
 const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const synth = window.speechSynthesis, wait = (n) => new Promise((r) => setTimeout(r, n));
@@ -10,7 +11,7 @@ const synth = window.speechSynthesis, wait = (n) => new Promise((r) => setTimeou
 let using = false;
 const loudly = () => { const a = navigator.audioSession; if (apple && a) try { a.type = using ? 'auto' : 'playback'; } catch { /* older */ } };
 let ctx, out, ana, buf, list, listing, nodes = [], stream, ears, ebuf, turn = 0, all;
-const clips = new Map(), small = matchMedia('(pointer: coarse)').matches;
+const clips = new Map(), small = tv || matchMedia('(pointer: coarse)').matches;
 const graph = () => { if (ctx) return ctx; ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); out = ctx.createGain(); ana = ctx.createAnalyser(); ana.fftSize = 512; buf = new Float32Array(512); out.connect(ana); ana.connect(ctx.destination); return ctx; };
 const index = () => listing ??= fetch('voice/index.json').then((r) => r.json()).then((j) => { list = j; }).catch(() => { listing = null; });
 const file = (t) => list?.[tongue]?.[t] ?? list?.en[t];
@@ -106,9 +107,9 @@ export const voice = {
   // computer or a phone on Wi-Fi, the shorter ones on a phone that may be paying for its data.
   async load() {
     if (all) return; all = true; await index(); if (!list) { all = false; return; }
-    const mine = tongue; await Promise.allSettled(quick().slice(0, small ? 50 : 120).map(clip)); await kept;
+    const mine = tongue; await Promise.allSettled(quick().slice(0, tv ? 16 : small ? 50 : 120).map(clip)); await kept;
     const l = navigator.connection, names = Object.keys(list[mine] ?? {}).sort((a, b) => a.length - b.length);
-    await store(l?.saveData ? [] : small && l?.type !== 'wifi' ? names.filter((n) => n.length < 60).slice(0, 260) : names, () => tongue === mine);
+    await store(l?.saveData ? [] : tv ? names.filter((n) => n.length < 60).slice(0, 120) : small && l?.type !== 'wifi' ? names.filter((n) => n.length < 60).slice(0, 260) : names, () => tongue === mine);
   },
   // A visitor who never opened the talk screen should still find a voice there when the internet is gone.
   async pack() { if (navigator.connection?.saveData) return; await kept; await index(); if (list && !all) await store(quick().slice(0, small ? 50 : 120), () => !all); },

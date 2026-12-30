@@ -84,7 +84,7 @@ footer{right:var(--pad);bottom:calc(var(--pad)*.55 + env(safe-area-inset-bottom)
 .out #bug{opacity:1}
 .out #bug:before{width:32px;height:32px;left:-16px;top:-16px;border-radius:5px;transform:rotate(45deg) skew(8deg,8deg);background:var(--gold);border-color:#ffe0a6;box-shadow:0 0 34px 6px #ff9d2a99}
 .out #bug b{opacity:1}
-.t{display:none}
+.t,.v{display:none}.m.t{display:inline!important}.tele .m,.tele .t,.tele .m.t{display:none!important}.tele .v{display:inline}
 @media(hover:none),(pointer:coarse){.m{display:none}.t{display:inline}}
 @media(max-aspect-ratio:9/10){h2{font-size:23vw}.in h2{font-stretch:112%}#reach.in h2{font-stretch:104%}.say p{margin-top:16px}nav{gap:22px}.say{bottom:calc(var(--pad) + 52px + env(safe-area-inset-bottom))}#palm span{top:auto;bottom:calc(100% + 6px)}
 .top{gap:14px}#talk{padding:11px 14px}
@@ -172,3 +172,44 @@ footer a{color:inherit;text-decoration:none;display:block;padding:10px 0;margin:
 #find.big #more{padding:14px 22px;border-radius:4px;background:var(--gold);color:#14100a;text-decoration:none;font-weight:700}
 .in-sheet .kept{justify-content:space-between}.in-sheet .kept p{overflow-wrap:anywhere}.notes .kept+.kept{margin-top:10px}
 .notes{margin-bottom:26px}.in-sheet .menu+h4{margin-top:26px}#chat.paper.picking #page>div{max-height:max(88px,min(38vh,380px,100vh - 515px))}
+
+/* a television: seen from the sofa, used with a remote. Sizes follow the height of the screen; --pad keeps clear of edges some televisions cut off */
+#board,#keys,#type{display:none}
+.tele{--pad:5vh;font-size:2.7vh}.tele *{cursor:auto}.tele :focus,.tele :focus-visible{outline:.45vh solid #fff;outline-offset:.4vh;border-radius:.4vh}
+.tele nav,.tele footer,.tele #ear,.tele #send,.tele #clap{display:none!important}
+.tele header{padding:var(--pad)}.tele h1{font-size:3vh}.tele h2{font-size:22vh}.tele .say{bottom:22vh}.tele .say p{font-size:3.6vh;margin-top:2.4vh}.tele .btn{padding:1.8vh 3.2vh}
+.tele #talk{position:fixed;left:var(--pad);bottom:calc(var(--pad) + 4.5vh);font-size:3vh;padding:1.9vh 3.4vh;min-height:0}.tele.talking #talk{display:none}.tele.out .top{display:none}
+.tele #keys{display:block;position:fixed;z-index:4;left:var(--pad);bottom:calc(var(--pad) - 1.6vh);margin:0;font-size:2.1vh;color:var(--dim)}.tele.sheeted #keys{display:none}
+.tele #palm{width:24vh}.tele #palm span{font-size:2.8vh;padding:1vh 2.4vh;top:auto;bottom:calc(100% + 1vh)}
+.tele #chat{left:var(--pad);bottom:calc(var(--pad) + 3vh);width:48vw}.tele #heard{font-size:2.2vh;margin-bottom:.6vh}
+.tele #said{font-size:4.8vh;min-height:2.3em}.tele #said.long{font-size:3.5vh}.tele #said.longer{font-size:2.9vh}
+.tele #chat button,.tele #sheet button{font-size:2.5vh}.tele #chat .lnk{font-size:2.5vh;padding:1.2vh 0}
+.tele #board{display:grid;grid-template-columns:1fr 1fr;gap:1.1vh;margin-top:2vh}.tele #board button,.tele #pick button{min-height:6.6vh;padding:1vh 1.9vh;text-align:left;background:#0b0e15e6;border:1px solid #ffffff42;border-radius:.4vh;font-weight:600;line-height:1.2}
+.tele #board .next{color:var(--gold)}.tele #pick{margin:1.6vh 0 0;gap:1.1vh}.tele #pick button{border-color:var(--gold)}
+.tele #board button:focus,.tele #pick button:focus,.tele #langs button:focus,.tele .foot button:focus,.tele .row button:focus,.tele #work:focus,.tele #find a:focus,.tele .menu button:focus,.tele .in-sheet .opt:focus{background:#fff;color:#0b0e15;border-color:#fff}
+.tele .menu button:focus *{color:#0b0e15}.tele .menu button:focus{padding-left:2vh;padding-right:2vh}
+.tele #work,.tele #find a{display:inline-block;padding:1.2vh 2vh!important;border:1px solid var(--gold);border-radius:.4vh;margin-top:1vh;text-decoration:none}.tele #work[hidden],.tele #find[hidden],.tele #find a[hidden],.tele #find button[hidden]{display:none}
+.tele #ask{display:none;margin-top:1.6vh}.tele.tvtype #ask{display:flex}.tele:not(.nomic) #ask{display:flex;width:max-content;border:0;background:none}.tele:not(.nomic):not(.tvtype) #line{display:none}.tele.tvtype #ask{width:auto;border:1px solid #ffffff59}
+.tele #mic{min-height:6.4vh;border-radius:.4vh}.tele #line{font-size:2.7vh;padding:1.6vh 2vh}
+.tele #langs{margin-top:1.4vh;gap:0 1vh}.tele #langs button{font-size:2.3vh;padding:.8vh 1vh;min-height:0;border-bottom-width:.3vh}
+.tele .foot{gap:1vh;font-size:2.2vh;margin-top:.8vh}.tele .foot b{margin-right:auto}.tele.nomic .foot b{display:none}.tele.nomic .foot #menu{margin-left:0}.tele .foot button{font-size:2.3vh;padding:.8vh 1.2vh;min-height:0;color:var(--ink);margin:0}.tele #type,.tele #shut{display:block}
+.tele .paper #board,.tele #chat.paper #board,.tele #chat:has(#tune:not([hidden])) #board .far{display:none}.tele #page>div{font-size:2.6vh;max-height:44vh}.tele #chat.paper #said{font-size:3vh}.tele #copy{display:none}
+.tele{--tw:max(300px,46vh)}.tele .tv{width:var(--tw);height:max(200px,26vh)}.tele #song{font-size:2.4vh}.tele #chat:has(#tune:not([hidden])) #said{font-size:3vh}.tele #tap{font-size:2.3vh}
+.tele #job{left:auto;right:var(--pad);top:var(--pad);max-width:40vw;padding:1.8vh 3vh 1.8vh 6vh}.tele #job b{font-size:2vh}.tele #job span{font-size:2.7vh}.tele #job:before{left:2.6vh;top:2.8vh;width:1.4vh;height:1.4vh}
+.tele #sheet{width:56vw}.tele #sheet .head{padding:var(--pad) var(--pad) 2vh}.tele #sheet h3{font-size:5vh}.tele .in-sheet{font-size:2.7vh;padding:1vh var(--pad) 4vh}.tele .in-sheet *{font-size:inherit}.tele .in-sheet h4,.tele .in-sheet .menu b,.tele .in-sheet .big{font-size:3.2vh}.tele .in-sheet .menu span,.tele .in-sheet .small{font-size:2.4vh}.tele .tail{font-size:2.4vh;padding:1.6vh var(--pad) var(--pad)}.tele.nomic #shoutmic,.tele .in-sheet #chips{display:none}
+.tele #skills{display:block}.tele #skills li{font-size:3.6vh}.tele #load{font-size:2.8vh}
+.tele #tune{position:absolute;bottom:0;left:calc(100vw - var(--pad)*2 - var(--tw));width:var(--tw)}.tele #tune .row{margin:0}.tele #chat:has(#tune:not([hidden])) #said{font-size:4.2vh;min-height:2.3em}.tele #keys{text-shadow:0 0 1vh #000,0 0 .4vh #000}
+/* older televisions do not know "inset" and "translate" */
+.tele header,.tele main,.tele #load{top:0;left:0;right:0}.tele main,.tele #load{bottom:0}.tele #palm span{translate:none;transform:translateX(-50%)}.tele #palm i,.tele .view>*{top:0;left:0;right:0;bottom:0}.tele #skills{top:20vh;translate:none}.tele.eyes *{cursor:auto}
+.tele #ask{margin-top:1.6vh}.tele .foot>*+*{margin-left:1vh}.tele .foot b+*{margin-left:0}
+.tele::-webkit-scrollbar,.tele *::-webkit-scrollbar{display:none}
+/* Max as pictures, for televisions (src/light.js) */
+#max,#max .body,#max .veil,#max img{position:absolute;top:0;left:0;width:100%;height:100%}#max{position:fixed;overflow:hidden;background:#04060d;opacity:0;transition:opacity .8s}.ready #max{opacity:1}
+#max img{object-fit:cover;object-position:50% 30%;opacity:0;visibility:hidden;transition:opacity .38s linear}#max img.in{opacity:1;visibility:visible}#max img.loud{visibility:visible;transition:opacity .09s linear}
+#max i{position:absolute;z-index:9999;opacity:0;border-radius:50%;background:radial-gradient(circle,#fff 0 4%,var(--eye) 7% 11%,#05070c 13% 16%,var(--eye) 19% 26%,transparent 29%),radial-gradient(circle,var(--eye),transparent 68%);transition:opacity .3s}#max i.in{opacity:.92}
+#max .veil{z-index:2;opacity:0;pointer-events:none;background:#fff}#max .veil.lamp{opacity:.9;transition:opacity .4s}#max .veil.dark{background:#020308;opacity:.93;transition:opacity .5s}#max .veil.flash{animation:veil .7s ease-out}
+@keyframes veil{0%{opacity:.75}to{opacity:0}}
+#max .nod{animation:nod .5s ease-in-out}#max .no{animation:no .8s ease-in-out}#max .bump{animation:bump .45s ease-in-out}#max .dance{animation:dance 1s ease-in-out 3}
+@keyframes nod{40%{transform:translateY(1vh) scale(1.012)}}@keyframes no{20%{transform:translateX(-.8vw)}50%{transform:translateX(.7vw)}80%{transform:translateX(-.4vw)}}@keyframes bump{35%{transform:scale(1.035)}55%{transform:scale(1.02) translateY(.5vh)}}@keyframes dance{25%{transform:translate(-1vw,.6vh) scale(1.02)}75%{transform:translate(1vw,.6vh) scale(1.02)}}
+.tele #bug{transition:transform .3s linear}
+.tele #crack{bottom:22vh}.tele:not(.out) #bug{display:none}
